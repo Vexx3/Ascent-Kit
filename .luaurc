@@ -1,0 +1,17 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "Config": "src/Config",
+    "Server": "src/Server",
+    "Client": "src/Client",
+    "Shared": "src/Shared",
+    "Plugin": "plugin/src",
+    "Vendor": "vendor",
+    "Packages": "Packages",
+    "ServerPackages": "ServerPackages",
+    "DevPackages": "DevPackages",
+    "ServerNetwork": "generated/Network/server",
+    "SharedNetwork": "generated/Network/shared",
+    "lune": "~/.lune/.typedefs/0.11.1/"
+  }
+}

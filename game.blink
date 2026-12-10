@@ -1,0 +1,719 @@
+option ClientOutput = "generated/Network/shared/BlinkClient.luau"
+option ServerOutput = "generated/Network/server/BlinkServer.luau"
+
+struct ClientWinMessageInfo {
+    playerName: string,
+    endingName: string,
+    time: f32,
+    boostsUsed: map { [string]: string },
+    modifiers: string?,
+    allJumps: boolean,
+    color: Color3,
+    fancyFont: boolean,
+    global: boolean
+}
+
+struct AllJumpsCheckpointState {
+    CharacterCFrame: CFrame,
+    CameraCFrame: CFrame,
+    LinearVelocity: vector,
+    AngularVelocity: vector,
+    HumanoidState: string(..32)
+}
+
+struct AllJumpsRestore {
+    Character: Instance(Model)?,
+    CharacterCFrame: CFrame,
+    CameraCFrame: CFrame?,
+    LinearVelocity: vector,
+    AngularVelocity: vector,
+    HumanoidState: string,
+    FromCheckpoint: boolean,
+    PlayDeathSound: boolean
+}
+
+struct InstanceDelivery {
+    name: string,
+    descendants: u32
+}
+
+struct TowerLoad {
+    acronym: string,
+    purist: boolean,
+    resetTimer: boolean,
+    clearsCheckpoints: boolean,
+    loadId: u32,
+    reuseCharacter: boolean,
+    reloadClientObjects: boolean,
+    spawnCFrame: CFrame,
+    clientObjects: InstanceDelivery?
+}
+
+struct TowerStat {
+    attempts: f64,
+    wins: f64,
+    allJumpsWins: f64,
+    totalTimeSpent: f64,
+    bestWinTime: f64,
+    bestAjWinTime: f64
+}
+
+map TowerStats = { [string]: TowerStat }
+
+struct UILayoutEntry {
+    x: f32,
+    y: f32,
+    scale: f32
+}
+
+struct KeybindPatch {
+    quickRestart: string(..64)?,
+    cornerFlipKeyboard: string(..64)?,
+    cornerFlipController: string(..64)?,
+    allJumpsPlace: string(..64)?,
+    allJumpsTeleport: string(..64)?,
+    allJumpsRemove: string(..64)?,
+    fpsIncrease: string(..64)?,
+    fpsDecrease: string(..64)?,
+    quickRestartController: string(..64)?,
+    allJumpsPlaceController: string(..64)?,
+    allJumpsTeleportController: string(..64)?,
+    allJumpsRemoveController: string(..64)?,
+    menu: string(..64)?,
+    spectate: string(..64)?,
+    checkpoints: string(..64)?,
+    resetObjects: string(..64)?,
+    spectatePrevious: string(..64)?,
+    spectateNext: string(..64)?,
+    spectatePreviousController: string(..64)?,
+    spectateNextController: string(..64)?,
+    emotes: map { [string(..64)]: string(..64) }?
+}
+
+struct SettingsPatch {
+    quickResetDelay: f64?,
+    restartOnDeath: boolean?,
+    highFPSPhysicsFix: boolean?,
+    alignmentButtons: boolean?,
+    emoteButtons: boolean?,
+    towerLoadingBehavior: string(..64)?,
+    fpsDisplay: boolean?,
+    pingDisplay: boolean?,
+    statsLabels: boolean?,
+    hideTimer: boolean?,
+    hideUI: boolean?,
+    flipIndication: boolean?,
+    extendedCompletions: boolean?,
+    hideDisabledItems: boolean?,
+    invisiblePlayers: string(..64)?,
+    hideCosmetics: string(..64)?,
+    keyDisplayLimit: f64?,
+    hideBubbleChat: boolean?,
+    alignmentDot: boolean?,
+    transparentAccessories: boolean?,
+    audioVisualizer: string(..64)?,
+    reduceMotion: boolean?,
+    uiScale: f64?,
+    mobileDPad: string(..64)?,
+    musicVolume: f64?,
+    fpsCap: string(..64)?,
+    fpsCapSkipped: string(..16)[..32]?,
+    showSpectatorCount: boolean?,
+    keyOverlay: boolean?,
+    restartMode: string(..16)?,
+    winMessages: boolean?,
+    legitWinMessagesOnly: boolean?,
+    confirmActions: boolean?,
+    checkpointCamera: boolean?,
+    checkpointTransparency: f64?,
+    checkpointButtons: boolean?,
+    checkpointLighting: boolean?,
+    checkpointBoosts: boolean?,
+    checkpointObjects: boolean?,
+    autoSaveRuns: boolean?,
+    autoSaveSlot: f64?,
+    disableProgress: boolean?,
+    ringSelectDetailedProgress: boolean?,
+    keybinds: KeybindPatch?,
+    customToggles: map { [string(..64)]: boolean }?,
+    customNumbers: map { [string(..64)]: f64 }?,
+    customChoices: map { [string(..64)]: string(..200) }?
+}
+
+struct EquippedCosmetics {
+    Trail: string?,
+    Aura: string?
+}
+
+struct CompletionData {
+    completedTowers: string[],
+    completedAjTowers: string[],
+    towerStats: TowerStats,
+    completedTowerRushes: string[],
+    towerRushStats: TowerStats,
+    elo: u32
+}
+
+enum ShopCategory = { Items, Trails, Auras }
+enum Rarity = { Uncommon, Rare, Epic, Legendary, Mythic }
+enum CosmeticCategory = { Trails, Auras }
+
+struct ShopCatalogItem {
+    name: string,
+    description: string,
+    price: f64,
+    category: ShopCategory,
+    rarity: Rarity,
+    icon: string,
+    featuredOnly: boolean?
+}
+
+map ShopCatalog = { [string]: ShopCatalogItem }
+
+struct FeaturedWindow {
+    serverTime: f64,
+    refreshStartedAt: f64,
+    refreshEndsAt: f64,
+    seed: f64,
+    discountPercent: f64
+}
+
+struct TicketShopState {
+    success: boolean,
+    tickets: f64,
+    ownedShopItems: string[],
+    items: ShopCatalog,
+    featured: FeaturedWindow
+}
+
+struct TicketShopPurchaseResult {
+    success: boolean,
+    code: string,
+    message: string,
+    tickets: f64,
+    ownedShopItems: string[]
+}
+
+struct PublicCosmetic {
+    id: string,
+    name: string,
+    category: CosmeticCategory,
+    rarity: Rarity,
+    hint: string,
+    unlocked: boolean,
+    equipped: boolean
+}
+
+map PublicCosmetics = { [string]: PublicCosmetic }
+
+struct CosmeticsCatalog {
+    Trails: PublicCosmetics,
+    Auras: PublicCosmetics
+}
+
+struct CosmeticsState {
+    success: boolean,
+    catalog: CosmeticsCatalog,
+    equippedCosmetics: EquippedCosmetics
+}
+
+struct CosmeticsResult {
+    success: boolean,
+    code: string,
+    message: string,
+    state: CosmeticsState?
+}
+
+struct PersonalServerSettingsState {
+    inPersonalServer: boolean,
+    isOwner: boolean,
+    sharingEnabled: boolean,
+    code: string?
+}
+
+struct PersonalServerSettingsResult {
+    success: boolean,
+    message: string,
+    state: PersonalServerSettingsState
+}
+
+event RequestResetClientObjects {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event RequestRestart {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event RequestReset {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event RequestRejoin {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event RequestReturnToHub {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event RequestPlaceTeleport {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (string(..64), string(..64))
+}
+
+event RequestPersonalServer {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (string(..64), string(..64), string(..32)[..30])
+}
+
+enum TeleportStage = { Starting, Failed }
+
+struct TeleportNotice {
+    stage: TeleportStage,
+    destination: string(..128)?
+}
+
+event TeleportProgress {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: TeleportNotice
+}
+
+struct FriendJoin {
+    userId: f64,
+    displayName: string(..100),
+    worldId: string(..64),
+    areaId: string(..64),
+    jobId: string(..64)
+}
+
+event RequestFriendTeleport {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: FriendJoin
+}
+
+event JoinPersonalServer {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: string(..64)
+}
+
+function GetPersonalServerSettingsState {
+    Yield: Coroutine,
+    Return: PersonalServerSettingsState
+}
+
+function SetPersonalServerSharing {
+    Yield: Coroutine,
+    Data: boolean,
+    Return: PersonalServerSettingsResult
+}
+
+function RegeneratePersonalServerCode {
+    Yield: Coroutine,
+    Return: PersonalServerSettingsResult
+}
+
+event PersonalServerSettingsStateUpdate {
+    From: Server,
+    Type: Reliable,
+    Call: ManyAsync,
+    Data: PersonalServerSettingsState
+}
+
+struct LastPersonalServer {
+    worldId: string,
+    areaId: string
+}
+
+function GetLastPersonalServer {
+    Yield: Coroutine,
+    Return: LastPersonalServer?
+}
+
+event RejoinLastPersonalServer {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+function RequestEverpresentCOs {
+    Yield: Coroutine,
+    Return: InstanceDelivery?
+}
+
+event UpdateTowerTimer {
+    From: Server,
+    Type: Unreliable,
+    Call: SingleAsync,
+    Data: f32
+}
+
+event ReportSpectateStatus {
+    From: Client,
+    Type: Unreliable,
+    Call: SingleAsync,
+    Data: (u16, Instance(Sound)?, f32)
+}
+
+event SetSpectateTarget {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: Instance(Player)?
+}
+
+event UpdatePlaceVersion {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (u32, boolean)
+}
+
+event UpdateTowerRush {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (u8, u8)
+}
+
+event LoadTower {
+    From: Server,
+    Type: Reliable,
+    Call: ManyAsync,
+    Data: TowerLoad
+}
+
+event UnloadTower {
+    From: Server,
+    Type: Reliable,
+    Call: ManyAsync
+}
+
+event ReadyTower {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: u32
+}
+
+event GameAnnouncement {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (string, Color3, boolean?)
+}
+
+event GameWinAnnouncement {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: ClientWinMessageInfo
+}
+
+event TowerWon {
+    From: Server,
+    Type: Reliable,
+    Call: ManyAsync
+}
+
+event SetAllJumpsMode {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: boolean
+}
+
+event RequestExitTower {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event UpdateUILayout {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: map { [string(..64)]: UILayoutEntry }
+}
+
+event UpdateBackpackFilters {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (string(..16)[..3], string(..200)[..200], string(..200)[..200])
+}
+
+event UpdateBackpackSlots {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: map { [string(..200)]: u16 }
+}
+
+event UpdateSettings {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: SettingsPatch
+}
+
+event SetPracticeMode {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: boolean
+}
+
+event AllJumpsSetCheckpoint {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (AllJumpsCheckpointState, string(..4096)?)
+}
+
+event AllJumpsRemoveCheckpoint {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync
+}
+
+event AllJumpsRestoreState {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: AllJumpsRestore
+}
+
+enum SavedRunResult = {
+    Saved,
+    Loaded,
+    Deleted,
+    Edited,
+    Teleporting,
+    Locked,
+    SlotLocked,
+    Cooldown,
+    NotAllJumps,
+    NoCheckpoint,
+    Empty,
+    Unavailable,
+    Busy,
+    Missing,
+    TowerChanged,
+    AreaLocked,
+    NotWithModifiers,
+    NotInThisServer
+}
+
+event SavedRunOverwritePrompt {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: u8
+}
+
+event SavedRunOverwriteAnswer {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: boolean
+}
+
+event DismissTowerWarning {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: string(..64)
+}
+
+function SavedRunSave {
+    Yield: Coroutine,
+    Data: u8,
+    Return: SavedRunResult
+}
+
+function SavedRunLoad {
+    Yield: Coroutine,
+    Data: u8,
+    Return: SavedRunResult
+}
+
+function SavedRunDelete {
+    Yield: Coroutine,
+    Data: u8,
+    Return: SavedRunResult
+}
+
+struct SavedRunChange {
+    slot: u8,
+    name: string(..64)?,
+    locked: boolean?
+}
+
+function SavedRunEdit {
+    Yield: Coroutine,
+    Data: SavedRunChange,
+    Return: SavedRunResult
+}
+
+enum ModifierRunResult = {
+    NoModifiers,
+    Started,
+    NotHere,
+    NotAllowedInMode,
+    UnknownModifier,
+    Busy,
+    Cooldown,
+    Unavailable
+}
+
+struct ModifierRun {
+    target: string(..64),
+    allJumps: boolean,
+    modifiers: string(..32)[..32]
+}
+
+function StartModifierRun {
+    Yield: Coroutine,
+    Data: ModifierRun,
+    Return: ModifierRunResult
+}
+
+struct SavedRunRestore {
+    loadId: u32,
+    checkpoints: AllJumpsCheckpointState[],
+    objects: string?
+}
+
+event SavedRunRestore {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: SavedRunRestore
+}
+
+function GetCompletionData {
+    Yield: Coroutine,
+    Data: f64,
+    Return: CompletionData?
+}
+
+event TicketCooldowns {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: map { [string]: f64 }
+}
+
+enum BoardKind = { Tower, Rush }
+
+struct TimesBoardRequest {
+    kind: BoardKind,
+    name: string(..64),
+    allJumps: boolean
+}
+
+struct TimeEntry {
+    userId: f64,
+    name: string(..64),
+    time: f64
+}
+
+struct TimesBoard {
+    entries: TimeEntry[..100]
+}
+
+function GetTimesBoard {
+    Yield: Coroutine,
+    Data: TimesBoardRequest,
+    Return: TimesBoard?
+}
+
+function GetTicketShopState {
+    Yield: Coroutine,
+    Return: TicketShopState
+}
+
+function PurchaseTicketShopItem {
+    Yield: Coroutine,
+    Data: (string(..64), f64),
+    Return: TicketShopPurchaseResult
+}
+
+struct GiftResult {
+    sent: boolean,
+    message: string
+}
+
+function GiftGamePass {
+    Yield: Coroutine,
+    Data: (string(..64), string(..100)),
+    Return: GiftResult
+}
+
+function GetCosmeticsState {
+    Yield: Coroutine,
+    Return: CosmeticsState
+}
+
+function SetEquippedCosmetic {
+    Yield: Coroutine,
+    Data: (CosmeticCategory, string(..64)?),
+    Return: CosmeticsResult
+}
+
+event CosmeticsStateUpdate {
+    From: Server,
+    Type: Reliable,
+    Call: ManyAsync,
+    Data: CosmeticsState
+}
+
+function PreviewCosmetic {
+    Yield: Coroutine,
+    Data: (CosmeticCategory, string(..64), u32),
+    Return: InstanceDelivery?
+}
+
+event StopCosmeticPreview {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: u32
+}
+
+event CleanupClientObjects {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: u32
+}
+
+enum NotificationKind = { Info, Award, Purchase, Error }
+
+event ClientNotification {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: (string, f32?, NotificationKind?)
+}

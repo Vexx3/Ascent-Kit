@@ -1,0 +1,41 @@
+# What "npm run build" writes: a tower place, the hub, and the plugin
+/Ascent Area.rbxlx
+/Ascent Hub.rbxlx
+/Tower Setup.rbxm
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+# Roblox API type definitions, fetched by 'npm run setup:types'; the second is
+# the partial download an interrupted fetch leaves behind.
+globalTypes.d.luau
+globalTypes.d.luau.download
+
+.source.project.json
+.source.sourcemap.json
+plugin.sourcemap.json
+plugin.source.project.json
+dist/
+dist-hub/
+plugin/dist/
+Packages/
+ServerPackages/
+DevPackages/
+
+# .vscode/settings.json is tracked on purpose: check:types passes it to
+# luau-lsp with --settings, so CI needs it.
+
+# Generated code and local Studio inputs
+/generated/
+/static/
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+
+/node_modules/
+/Backups/
+/.claude/
+/.env
+/.env.*

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, lint, type check, and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install Rokit toolchain
+        uses: CompeyDev/setup-rokit@v0.2.1
+        with:
+          cache: true
+
+      # The suites are type-checked too, and `.luaurc`
+      # points `@lune` at the definitions this writes under ~/.lune.
+      - name: Install Lune type definitions
+        run: lune setup
+
+      - name: Install Wally packages
+        run: wally install
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # Wally's link files re-export no types, so without this every package
+      # resolves as `any` and the type check cannot see through it.
+      - name: Re-export package types
+        run: npm run setup:package-types
+
+      - name: Test, check and build
+        run: npm test

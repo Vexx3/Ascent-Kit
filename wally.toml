@@ -1,0 +1,25 @@
+[package]
+name = "zylx/ascent"
+version = "2.0.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[place]
+shared-packages = "game.ReplicatedStorage.Packages"
+
+[dependencies]
+bloxstraprpc = "pizzaboxer/bloxstrap-rpc-sdk@1.0.1"
+topbarplus = "1foreverhd/topbarplus@3.5.0"
+scribe = "ericplane/scribe@2.8.0"
+signal = "sleitnick/signal@2.0.3"
+trove = "sleitnick/trove@1.8.0"
+
+[server-dependencies]
+Cmdr = "evaera/cmdr@1.13.1"
+
+# The Studio plugin only. These are dev dependencies because the plugin is a
+# separate artifact from the place -- none of this is in the game players join.
+[dev-dependencies]
+studiocomponents = "sircfenner/studiocomponents@1.2.0"
+react = "jsdotlua/react@17.2.1"
+"react-roblox" = "jsdotlua/react-roblox@17.2.1"

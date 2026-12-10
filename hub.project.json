@@ -1,0 +1,64 @@
+{
+	"name": "AscentHub",
+	"servePort": 34873,
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$ignoreUnknownInstances": true,
+			"Config": {
+				"$path": "dist-hub/Config",
+				"$properties": {
+					"IconTint": [
+						1,
+						0.3922,
+						0.1176
+					]
+				}
+			},
+			"Packages": {
+				"$path": "Packages",
+				"$ignoreUnknownInstances": true
+			},
+			"Shared": {
+				"$path": "dist-hub/Shared",
+				"$ignoreUnknownInstances": true,
+				"Network": {
+					"$className": "Folder",
+					"BlinkClient": {
+						"$path": "generated/Network/shared/BlinkClient.luau"
+					}
+				}
+			}
+		},
+		"ServerScriptService": {
+			"$ignoreUnknownInstances": true,
+			"Server": {
+				"$path": "dist-hub/Server",
+				"$ignoreUnknownInstances": true,
+				"Network": {
+					"$className": "Folder",
+					"BlinkServer": {
+						"$path": "generated/Network/server/BlinkServer.luau"
+					},
+					"NetworkSchema": {
+						"$path": "generated/Network/NetworkSchema.luau"
+					}
+				}
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"AutoJumpEnabled": false,
+				"CameraMaxZoomDistance": 128,
+				"GameSettingsAvatar": "R6",
+				"UserEmotesEnabled": false
+			},
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "dist-hub/Client",
+					"$ignoreUnknownInstances": true
+				}
+			}
+		}
+	}
+}

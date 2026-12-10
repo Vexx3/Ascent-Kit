@@ -1,0 +1,20 @@
+base: roblox
+name: selene-std
+globals:
+  # allow require-by-string
+  require:
+    args:
+      - type: any
+  # Luau added these in 2025 and selene 0.31.0's Roblox base has not caught up,
+  # though it does know math.lerp and math.map from the same era. Both Roblox
+  # and Lune ship all three, and luau-lsp type checks them, so this is selene
+  # being behind rather than the functions being unavailable.
+  math.isfinite:
+    args:
+      - type: number
+  math.isinf:
+    args:
+      - type: number
+  math.isnan:
+    args:
+      - type: number

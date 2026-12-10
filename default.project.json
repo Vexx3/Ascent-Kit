@@ -1,0 +1,262 @@
+{
+	"name": "Ascent",
+	"servePort": 34872,
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$ignoreUnknownInstances": true,
+			"ChangeLighting": {
+				"$path": { "optional": "static/ReplicatedStorage/ChangeLighting.rbxm" }
+			},
+			"DamageEvent": {
+				"$path": { "optional": "static/ReplicatedStorage/DamageEvent.rbxm" }
+			},
+			"Framework": {
+				"$path": { "optional": "static/Framework" }
+			},
+			"AscentInputs": {
+				"$className": "Folder",
+				"Gameplay": {
+					"$className": "InputContext",
+					"$properties": {
+						"Enabled": true,
+						"Priority": 2000,
+						"Sink": false
+					},
+					"QuickRestart": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					},
+					"AllJumpsPlace": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					},
+					"AllJumpsRemove": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					},
+					"AllJumpsTeleport": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					},
+					"FpsIncrease": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"FpsDecrease": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"ToggleMenu": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"ToggleSpectate": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"ToggleCheckpoints": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"ResetObjects": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"Emote_dance2": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"Emote_laugh": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					},
+					"Emote_cheer": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						}
+					}
+				},
+				"Spectate": {
+					"$className": "InputContext",
+					"$properties": {
+						"Enabled": false,
+						"Priority": 2100,
+						"Sink": true
+					},
+					"SpectatePrevious": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					},
+					"SpectateNext": {
+						"$className": "InputAction",
+						"$properties": {
+							"Type": "Bool"
+						},
+						"Keyboard": {
+							"$className": "InputBinding"
+						},
+						"Gamepad": {
+							"$className": "InputBinding"
+						}
+					}
+				}
+			},
+			"Config": {
+				"$path": "dist/Config",
+				"$properties": {
+					"IconTint": [1, 0.3922, 0.1176]
+				}
+			},
+			"Packages": {
+				"$path": "Packages",
+				"$ignoreUnknownInstances": true
+			},
+			"ResetEffectGui": {
+				"$path": { "optional": "static/ReplicatedStorage/ResetEffectGui.rbxm" }
+			},
+			"Shared": {
+				"$path": "dist/Shared",
+				"$ignoreUnknownInstances": true,
+				"Network": {
+					"$className": "Folder",
+					"BlinkClient": {
+						"$path": "generated/Network/shared/BlinkClient.luau"
+					}
+				}
+			}
+		},
+		"ServerScriptService": {
+			"$ignoreUnknownInstances": true,
+			"ServerPackages": {
+				"$path": "ServerPackages",
+				"$ignoreUnknownInstances": true
+			},
+			"Server": {
+				"$path": "dist/Server",
+				"$ignoreUnknownInstances": true,
+				"Network": {
+					"$className": "Folder",
+					"BlinkServer": {
+						"$path": "generated/Network/server/BlinkServer.luau"
+					},
+					"NetworkSchema": {
+						"$path": "generated/Network/NetworkSchema.luau"
+					}
+				}
+			}
+		},
+		"ServerStorage": {
+			"$ignoreUnknownInstances": true,
+			"$path": { "optional": "static/ServerStorage" }
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"AutoJumpEnabled": false,
+				"CameraMaxZoomDistance": 128,
+				"GameSettingsAvatar": "R6",
+				"UserEmotesEnabled": false
+			},
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "dist/Client",
+					"$ignoreUnknownInstances": true,
+					"Backpack": {
+						"$path": "dist/Purse"
+					},
+					"ScriptRepo": {
+						"$path": { "optional": "static/ClientObjects/ScriptRepo" }
+					}
+				}
+			}
+		},
+		"Teams": {
+			"$ignoreUnknownInstances": true,
+			"$path": { "optional": "static/Teams" }
+		}
+	}
+}

@@ -1,0 +1,8 @@
+# StyLua writes Unix line endings and selene reads the same files, so keep git
+# from converting them on checkout. Without this, a checkout on Windows makes
+# every Luau file fail `npm run check:format`.
+* text=auto eol=lf
+
+# Roblox model and place files are binary.
+*.rbxm binary
+*.rbxl binary

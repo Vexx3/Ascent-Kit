@@ -1,0 +1,30 @@
+{
+	"name": "ascent",
+	"version": "2.0.0",
+	"description": "A Roblox Studio template for Eternal Towers of Hell-style fangames.",
+	"scripts": {
+		"setup": "rokit install && wally install && lune setup && npm run setup:package-types && npm run setup:types",
+		"setup:package-types": "npm run generate:network && npm run generate:projects && npm run generate:source-map && wally-package-types --sourcemap .source.sourcemap.json Packages && npm run generate:plugin-map && wally-package-types --sourcemap plugin.sourcemap.json DevPackages",
+		"setup:types": "node scripts/fetch-types.cjs",
+		"generate:network": "blink game.blink --yes && node scripts/network-schema.cjs",
+		"generate:projects": "node scripts/source-project.cjs",
+		"generate:source-map": "rojo sourcemap .source.project.json --output .source.sourcemap.json",
+		"generate:plugin-map": "rojo sourcemap plugin.source.project.json --output plugin.sourcemap.json",
+		"generate": "npm run generate:network && npm run generate:projects && npm run generate:source-map && npm run generate:plugin-map && node scripts/build.cjs kit && node scripts/build.cjs plugin",
+		"build": "npm run generate && rojo build default.project.json --output \"Ascent Area.rbxlx\" && rojo build hub.project.json --output \"Ascent Hub.rbxlx\" && rojo build plugin.project.json --output \"Tower Setup.rbxm\"",
+		"dev": "node scripts/dev.cjs",
+		"serve": "npm run generate && rojo serve default.project.json",
+		"serve:hub": "npm run generate && rojo serve hub.project.json",
+		"check:format": "stylua --check src plugin/src tests/runtime",
+		"check:lint": "selene src plugin/src tests/runtime",
+		"check:requires": "node scripts/check-requires.cjs src plugin/src",
+		"check:types": "luau-lsp analyze --base-luaurc=.luaurc --definitions=globalTypes.d.luau --settings=.vscode/settings.json --sourcemap=.source.sourcemap.json --ignore=\"**/vendor/**\" --ignore=\"**/static/**\" --ignore=\"**/generated/**\" src",
+		"check:types:plugin": "luau-lsp analyze --base-luaurc=.luaurc --definitions=globalTypes.d.luau --settings=.vscode/settings.json --sourcemap=plugin.sourcemap.json --ignore=\"**/vendor/**\" --ignore=\"**/DevPackages/**\" plugin/src",
+		"check:types:tests": "luau-lsp analyze --base-luaurc=.luaurc --definitions=globalTypes.d.luau --settings=.vscode/settings.json --sourcemap=.source.sourcemap.json --ignore=\"**/vendor/**\" --ignore=\"**/static/**\" --ignore=\"**/generated/**\" tests/runtime",
+		"check": "node scripts/check.cjs",
+		"test:runtime": "lune run tests/runtime/run.luau",
+		"test": "node scripts/check.cjs --runtime"
+	},
+	"license": "MIT",
+	"type": "commonjs"
+}

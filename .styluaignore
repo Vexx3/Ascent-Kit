@@ -1,0 +1,14 @@
+# check:format only ever points stylua at src and plugin/src, so this file does
+# nothing there. It earns its place through the editor: .vscode/settings.json
+# formats Luau on save, and this is what stops that reformatting the generated
+# trees and the vendored code below.
+generated/**
+dist/**
+dist-hub/**
+plugin/dist/**
+
+# Vendored libraries keep upstream formatting so a new release can still be
+# diffed against them by hand.
+vendor/**
+# The client object scripts are a drop the kit ships as-is; nothing formats them.
+static/**

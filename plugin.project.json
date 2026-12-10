@@ -1,0 +1,9 @@
+{
+	"name": "TowerSetup",
+	"tree": {
+		"$path": "plugin/dist",
+		"packages": {
+			"$path": "DevPackages"
+		}
+	}
+}
