@@ -26,7 +26,7 @@ local template: GuiObject? = nil
 local warning: TextLabel? = nil
 local context: Context? = nil
 local standing: string? = nil
-local loading = false
+local pendingRequest: thread? = nil
 local loadedAt = -math.huge
 
 const RingFriends = {}
@@ -94,19 +94,19 @@ function RingFriends.refreshAsync(): ()
 	if
 		frame == nil
 		or rowTemplate == nil
-		or loading
+		or pendingRequest ~= nil
 		or os.clock() - loadedAt < REFRESH_COOLDOWN
 	then
 		return
 	end
 
 	loadedAt = os.clock()
-	loading = true
+	pendingRequest = coroutine.running()
 	const friends = OnlineFriends.loadAsync()
-	loading = false
-	if list ~= frame then
+	if pendingRequest ~= coroutine.running() then
 		return
 	end
+	pendingRequest = nil
 	if friends == nil then
 		standing = MessagesConfig.friends.loadFailed
 		say(standing)
@@ -152,6 +152,8 @@ function RingFriends.setup(friendList: ScrollingFrame, given: Context): ()
 end
 
 function RingFriends.destroy(): ()
+	pendingRequest = nil
+	loadedAt = -math.huge
 	rowTrove:Clean()
 	list = nil
 	template = nil

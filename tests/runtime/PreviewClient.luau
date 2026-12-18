@@ -57,6 +57,7 @@ const function harness(throws: boolean)
 		["@Shared/ConfigTypes"] = {},
 		["@Client/Settings/InputActions"] = inputActions,
 		["@Shared/InstanceDelivery"] = {},
+		["@Client/Cosmetics/PreviewRig"] = {},
 		["@Client/Cosmetics/TrailPreview"] = {},
 		["@Packages/trove"] = { new = Support.trove },
 		["@Client/UI/Screens"] = {

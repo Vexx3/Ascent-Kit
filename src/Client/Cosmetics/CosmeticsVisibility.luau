@@ -1,5 +1,4 @@
 const Players = game:GetService("Players")
-const RunService = game:GetService("RunService")
 const Workspace = game:GetService("Workspace")
 
 const ConfigTypes = require("@Shared/ConfigTypes")
@@ -301,14 +300,11 @@ function CosmeticsVisibility.start(): ()
 	for _, player in Players:GetPlayers() do
 		trackPlayer(player)
 	end
-	RunService:BindToRenderStep(
+	rootTrove:BindToRenderStep(
 		CAMERA_BINDING,
 		Enum.RenderPriority.Camera.Value + 2,
 		updateCameraVisibility
 	)
-	rootTrove:Add(function()
-		RunService:UnbindFromRenderStep(CAMERA_BINDING)
-	end)
 	updateCameraVisibility()
 end
 

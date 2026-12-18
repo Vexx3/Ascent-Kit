@@ -16,6 +16,7 @@ export type TowerInfo = {
 	acronym: string,
 	spawn: BasePart?,
 	winpads: { WinpadInfo },
+	misnamedWinpads: { BasePart },
 	checkpointFolder: Folder?,
 	workspaceCheckpoints: Folder?,
 	checkpointsShown: boolean,
@@ -38,6 +39,8 @@ export type TowerInfo = {
 }
 
 const SPAWN_NAMES = { "SpawnLocation", "Spawn" }
+const WINPAD_NAME = "WinPad"
+const LOWERCASE_WINPAD = string.lower(WINPAD_NAME)
 const NO_BOOSTS_TAG = "NoBoosts"
 
 const NOT_TOWERS: { [string]: boolean } = {
@@ -54,7 +57,7 @@ const TowerModel = {}
 
 -- The exact names the runtime looks for. A winpad named "Winpad" is not found
 -- by the game, so it must not be found here either.
-TowerModel.WINPAD_NAME = "WinPad"
+TowerModel.WINPAD_NAME = WINPAD_NAME
 TowerModel.CLIENT_OBJECTS_NAME = "ClientSidedObjects"
 TowerModel.PORTAL_VALUE_NAME = "TowerPortal"
 
@@ -272,9 +275,13 @@ function TowerModel.read(towerInstance: Instance): TowerInfo
 	const acronym = towerInstance.Name
 
 	const winpads: { WinpadInfo } = {}
-	for _, descendant in towerInstance:GetDescendants() do
-		if descendant.Name == TowerModel.WINPAD_NAME and descendant:IsA("BasePart") then
-			table.insert(winpads, readWinpad(descendant, acronym))
+	const misnamedWinpads: { BasePart } = {}
+	for _, descendant in towerInstance:QueryDescendants("BasePart") do
+		const part = descendant :: BasePart
+		if part.Name == WINPAD_NAME then
+			table.insert(winpads, readWinpad(part, acronym))
+		elseif string.lower(part.Name) == LOWERCASE_WINPAD then
+			table.insert(misnamedWinpads, part)
 		end
 	end
 
@@ -293,7 +300,13 @@ function TowerModel.read(towerInstance: Instance): TowerInfo
 		const repeated: { [number]: boolean } = {}
 		for _, child in editable:GetChildren() do
 			const index = tonumber(child.Name)
-			if index ~= nil and index % 1 == 0 and child:IsA("BasePart") then
+			if
+				index ~= nil
+				and index > 0
+				and index % 1 == 0
+				and tostring(index) == child.Name
+				and child:IsA("BasePart")
+			then
 				if seen[index] == true then
 					repeated[index] = true
 				end
@@ -315,6 +328,7 @@ function TowerModel.read(towerInstance: Instance): TowerInfo
 		acronym = acronym,
 		spawn = findSpawn(towerInstance),
 		winpads = winpads,
+		misnamedWinpads = misnamedWinpads,
 		checkpointFolder = checkpointFolder,
 		workspaceCheckpoints = strandedFolder,
 		checkpointsShown = shown,
@@ -407,16 +421,15 @@ function TowerModel.bounds(towerInstance: Instance, except: Instance?): (Vector3
 	local min = Vector3.new(math.huge, math.huge, math.huge)
 	local max = Vector3.new(-math.huge, -math.huge, -math.huge)
 	local found = false
-	for _, descendant in towerInstance:GetDescendants() do
+	for _, descendant in towerInstance:QueryDescendants("BasePart") do
 		if except ~= nil and descendant:IsDescendantOf(except) then
 			continue
 		end
-		if descendant:IsA("BasePart") then
-			found = true
-			const half = descendant.Size / 2
-			min = min:Min(descendant.Position - half)
-			max = max:Max(descendant.Position + half)
-		end
+		const part = descendant :: BasePart
+		found = true
+		const half = part.Size / 2
+		min = min:Min(part.Position - half)
+		max = max:Max(part.Position + half)
 	end
 	if not found then
 		return Vector3.new(0, 5, 0), Vector3.new(8, 1, 8)

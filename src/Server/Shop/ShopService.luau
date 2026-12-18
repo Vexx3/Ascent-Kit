@@ -15,34 +15,27 @@ const Formatting = require("@Shared/Formatting")
 const MessagesConfig = require("@Config/Messages")
 const PermanentTools = require("@Server/Shop/PermanentTools")
 const ProjectConfig = require("@Config/Project")
-const Rarities = require("@Shared/Rarities")
 const Scribe = require("@Packages/scribe")
 const ShopTypes = require("@Shared/Shop/ShopTypes")
 
-type PublicItem = ShopTypes.PublicItem
 type PurchaseResult = ShopTypes.PurchaseResult
 type ShopItem = ConfigTypes.ShopItem
-type ShopState = ShopTypes.State
 
 const Data = AccountData.Server
 const ShopConfig = EconomyConfig.shop
 
-const WARN_BEFORE_SECONDS = EconomyConfig.shop.featured.refreshWarning or 30
-const NOTICE_SECONDS = 6
-const SHOP_CATEGORIES = { Items = true, Trails = true, Auras = true }
-
-const stateRequests = Cooldown.burst(10, 5)
+const iconRequests = Cooldown.burst(10, 5)
 const purchaseRequests = Cooldown.burst(10, 5)
 local started = false
 
 const ShopService = {}
 
-const function getState(player: Player?): (number, { string }, boolean)
-	if player == nil or Data.GetState(player) ~= "Ready" then
-		return 0, {}, false
+const function getState(player: Player): (number, { string })
+	if Data.GetState(player) ~= "Ready" then
+		return 0, {}
 	end
 	const data = Data.Get(player)
-	return data.tickets.Get(), table.clone(data.ownedShopItems.Get()), true
+	return data.tickets.Get(), data.ownedShopItems.Get()
 end
 
 const function makeResult(
@@ -65,16 +58,26 @@ const function getToolTemplate(item: ShopItem): Tool?
 	return PermanentTools.findToolTemplate(item.template or item.name)
 end
 
-const function iconFor(item: ShopItem): string
-	const tool = if item.category == "Items" then getToolTemplate(item) else nil
-	if tool ~= nil then
-		const texture = tool.TextureContent
-		const uri = texture.Uri
-		if texture.SourceType == Enum.ContentSourceType.Uri and uri ~= nil and uri ~= "" then
-			return uri
+-- Templates stay in ServerStorage. Only their image overrides are missing from Config.
+const function getToolIcons(player: Player): { [string]: string }
+	const icons: { [string]: string } = {}
+	if not iconRequests.allow(player) then
+		return icons
+	end
+	for id, item in ShopConfig.items do
+		if item.category ~= "Items" then
+			continue
+		end
+		const tool = getToolTemplate(item)
+		if tool ~= nil then
+			const texture = tool.TextureContent
+			const uri = texture.Uri
+			if texture.SourceType == Enum.ContentSourceType.Uri and uri ~= nil and uri ~= "" then
+				icons[id] = uri
+			end
 		end
 	end
-	return item.icon or ""
+	return icons
 end
 
 const function validateItem(itemId: string, item: ShopItem?): (boolean, string)
@@ -164,62 +167,10 @@ function ShopService.revokeItem(player: Player, itemId: string): (boolean, strin
 	return true, `Took {item.name} from {player.Name}.`
 end
 
-const function getFeaturedWindow(): ShopTypes.FeaturedWindow
-	const currentTime = os.time()
-	const startedAt, duration = Featured.getWindow(currentTime)
-	return {
-		serverTime = currentTime,
-		refreshStartedAt = startedAt,
-		refreshEndsAt = startedAt + duration,
-		seed = startedAt,
-		discountPercent = Featured.getDiscountPercent(),
-	}
-end
-
--- Recomputed here rather than trusted. The price the client sends is only
--- ever a ceiling: see `purchase`.
+-- The shown price is only a ceiling. Calculate the actual cost at purchase time.
 const function getCurrentPrice(itemId: string, item: ConfigTypes.ShopItem): number
 	const seed = Featured.getWindow(os.time())
 	return Featured.getPrice(item, Featured.isFeatured(itemId, seed))
-end
-
-const function getCatalog(): { [string]: PublicItem }
-	const result: { [string]: PublicItem } = {}
-	for itemId, item in ShopConfig.items do
-		-- The network sends category and rarity as fixed lists and errors on
-		-- anything else, which would stop the shop loading for everyone. The
-		-- startup report names the item.
-		if not SHOP_CATEGORIES[item.category] or not Rarities.is(item.rarity) then
-			continue
-		end
-		if
-			item.category ~= "Items" and not EconomyFeatures.cosmeticCategoryEnabled(item.category)
-		then
-			continue
-		end
-		result[itemId] = {
-			name = item.name,
-			description = item.description,
-			price = item.price,
-			category = item.category,
-			rarity = item.rarity,
-			icon = iconFor(item),
-			featuredOnly = item.featuredOnly,
-		}
-	end
-	return result
-end
-
-const function getShopState(player: Player, _data: nil?): ShopState
-	const tickets, ownedShopItems, ready =
-		getState(if stateRequests.allow(player) then player else nil)
-	return {
-		success = ready,
-		tickets = tickets,
-		ownedShopItems = ownedShopItems,
-		items = getCatalog(),
-		featured = getFeaturedWindow(),
-	}
 end
 
 function ShopService.applyOwnedGrants(player: Player): ()
@@ -313,50 +264,12 @@ const function addPlayer(player: Player): ()
 	end
 end
 
-const function announceRotationsAsync(): ()
-	while true do
-		const startedAt, duration = Featured.getWindow(os.time())
-		const endsAt = startedAt + duration
-
-		if WARN_BEFORE_SECONDS > 0 and duration > WARN_BEFORE_SECONDS then
-			const untilWarning = endsAt - WARN_BEFORE_SECONDS - os.time()
-			if untilWarning > 0 then
-				task.wait(untilWarning)
-			end
-			const remaining = endsAt - os.time()
-			if remaining > 0 then
-				const text = Formatting.fill(
-					MessagesConfig.shopRotation.warning,
-					{ time = `{remaining} seconds` }
-				)
-				BlinkServer.ClientNotification.FireAll(text, NOTICE_SECONDS)
-			end
-		end
-
-		const untilRotation = endsAt - os.time()
-		if untilRotation > 0 then
-			task.wait(untilRotation)
-		end
-		BlinkServer.ClientNotification.FireAll(
-			MessagesConfig.shopRotation.refreshed,
-			NOTICE_SECONDS
-		)
-
-		if os.time() < endsAt then
-			task.wait(endsAt - os.time() + 1)
-		end
-	end
-end
-
 function ShopService.start(): ()
 	if started then
 		return
 	end
 	started = true
-	if Featured.enabled() then
-		task.spawn(announceRotationsAsync)
-	end
-	BlinkServer.GetTicketShopState.On(getShopState)
+	BlinkServer.GetShopToolIcons.On(getToolIcons)
 	BlinkServer.PurchaseTicketShopItem.On(purchase)
 	CharacterSpawns.each(regrant)
 	Players.PlayerAdded:Connect(addPlayer)

@@ -72,15 +72,11 @@ const function changeOf(towerName: string, state: SavedRunState): (CFrame, boole
 end
 
 const function burialFilter(tower: TowerInfo): OverlapParams
-	const parts: { Instance } = {}
-	for _, child in tower.folder:GetChildren() do
-		if child ~= tower.clientObjects then
-			table.insert(parts, child)
-		end
-	end
 	const params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = parts
+	params.IncludeInstances = { tower.folder }
+	if tower.clientObjects ~= nil then
+		params.ExcludeInstances = { tower.clientObjects }
+	end
 	params.RespectCanCollide = true
 	params.MaxParts = 1
 	return params

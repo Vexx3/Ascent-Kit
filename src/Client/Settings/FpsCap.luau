@@ -44,6 +44,9 @@ const function rateFor(value: string): number?
 end
 
 function FpsCap.apply(value: string): ()
+	if current == value then
+		return
+	end
 	current = value
 
 	const rate = rateFor(value)
@@ -75,7 +78,7 @@ function FpsCap.step(value: string, steps: number, skip: { [string]: boolean? }?
 		if option == nil then
 			break
 		end
-		if option == Schema.fpsCapOff or skip == nil or not skip[option] then
+		if skip == nil or not skip[option] then
 			landed = index
 			remaining -= 1
 		end

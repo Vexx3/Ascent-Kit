@@ -1,10 +1,10 @@
 {
 	"name": "ascent",
-	"version": "2.0.0",
+	"version": "3.0.0",
 	"description": "A Roblox Studio template for Eternal Towers of Hell-style fangames.",
 	"scripts": {
 		"setup": "rokit install && wally install && lune setup && npm run setup:package-types && npm run setup:types",
-		"setup:package-types": "npm run generate:network && npm run generate:projects && npm run generate:source-map && wally-package-types --sourcemap .source.sourcemap.json Packages && npm run generate:plugin-map && wally-package-types --sourcemap plugin.sourcemap.json DevPackages",
+		"setup:package-types": "npm run generate:network && npm run generate:projects && npm run generate:source-map && wally-package-types --sourcemap .source.sourcemap.json Packages ServerPackages && npm run generate:plugin-map && wally-package-types --sourcemap plugin.sourcemap.json DevPackages",
 		"setup:types": "node scripts/fetch-types.cjs",
 		"generate:network": "blink game.blink --yes && node scripts/network-schema.cjs",
 		"generate:projects": "node scripts/source-project.cjs",

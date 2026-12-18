@@ -70,7 +70,7 @@ local purchase: Support.Loaded = nil
 const service = Support.load("src/Server/Shop/ShopService.luau", {
 	["@Shared/Accounts/AccountData"] = { Server = data },
 	["@ServerNetwork/BlinkServer"] = {
-		GetTicketShopState = { On = function() end },
+		GetShopToolIcons = { On = function() end },
 		PurchaseTicketShopItem = {
 			On = function(callback: Support.Loaded)
 				purchase = callback

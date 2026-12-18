@@ -78,6 +78,7 @@ const serverStorage = {
 	end,
 }
 const CosmeticAssets = Support.load("src/Server/Cosmetics/CosmeticAssets.luau", {
+	["@Shared/Cosmetics/CosmeticAppearance"] = {},
 	["@Shared/ConfigTypes"] = configTypes,
 }, { ServerStorage = serverStorage })
 

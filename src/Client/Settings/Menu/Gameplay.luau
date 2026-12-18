@@ -264,14 +264,14 @@ const function setupFpsCapSkips(context: MenuTypes.BindContext): ()
 	const function showHint(): ()
 		const menu = MessagesConfig.settingsMenu
 		const text = if isSkipped() then menu.fpsCapSkippedHint else menu.fpsCapSkipHint
-		if tooltip ~= nil and text ~= nil and label.Text ~= Schema.fpsCapOff then
+		if tooltip ~= nil and text ~= nil then
 			tooltip.show(text)
 		end
 	end
 	const function refresh(): ()
 		Instances.setTag(label, Tags.skipped, isSkipped())
 		Instances.setTag(button, Tags.on, isSkipped())
-		button.Visible = label.Text ~= Schema.fpsCapOff
+		button.Visible = Schema.allows(Schema.fpsCaps, label.Text)
 	end
 
 	context.register("fpsCapSkipped", function(value)
@@ -281,7 +281,7 @@ const function setupFpsCapSkips(context: MenuTypes.BindContext): ()
 	context.ownConnection(label:GetPropertyChangedSignal("Text"):Connect(refresh))
 	context.ownConnection(button.Activated:Connect(function()
 		const rate = label.Text
-		if rate == Schema.fpsCapOff or not Schema.allows(Schema.fpsCaps, rate) then
+		if not Schema.allows(Schema.fpsCaps, rate) then
 			return
 		end
 		MenuUI.playClick()
@@ -297,6 +297,10 @@ const function setupFpsCapSkips(context: MenuTypes.BindContext): ()
 		showHint()
 	end))
 	if tooltip ~= nil then
+		context.ownCleanup(tooltip.destroy)
+		context.ownConnection(
+			context.settingsMenu:GetPropertyChangedSignal("Visible"):Connect(tooltip.hide)
+		)
 		context.ownConnection(button.MouseEnter:Connect(showHint))
 		context.ownConnection(button.MouseLeave:Connect(function()
 			tooltip.hide()

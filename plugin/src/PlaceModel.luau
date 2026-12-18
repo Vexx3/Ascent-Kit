@@ -139,15 +139,6 @@ function PlaceModel.containers(): { Container }
 	}
 end
 
-function PlaceModel.container(name: string): Container?
-	for _, container in PlaceModel.containers() do
-		if container.name == name then
-			return container
-		end
-	end
-	return nil
-end
-
 function PlaceModel.markerFolder(): Folder?
 	const folder = Workspace:FindFirstChild("Markers")
 	return if folder ~= nil and folder:IsA("Folder") then folder else nil

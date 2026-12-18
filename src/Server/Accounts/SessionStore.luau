@@ -5,17 +5,12 @@ type PlayerMode = TowerTypes.PlayerMode
 type SessionState = { [Player]: PlayerInfo }
 
 type SessionPatch = {
-	gameTimer: number?,
 	lastRestart: number?,
-	currentTower: string?,
 	currentCheckpoint: number?,
 	towerTimer: number?,
-	mode: PlayerMode?,
 	currentTowerRush: string?,
 	currentTowerRushIndex: number?,
 	currentTowerRushSplitTime: number?,
-	touchEventBusy: boolean?,
-	isLoadingTower: boolean?,
 	debugItemUsed: boolean?,
 	boostItemUsed: boolean?,
 	boostItemNames: { [string]: string }?,
@@ -35,12 +30,6 @@ function SessionStore.get(player: Player): PlayerInfo?
 	return sessions[player]
 end
 
-function SessionStore.forEach(callback: (Player, PlayerInfo) -> ()): ()
-	for player, session in sessions do
-		callback(player, session)
-	end
-end
-
 function SessionStore.add(player: Player, info: PlayerInfo): ()
 	sessions[player] = info
 end
@@ -55,23 +44,14 @@ function SessionStore.update(player: Player, patch: SessionPatch): boolean
 		return false
 	end
 
-	if patch.gameTimer ~= nil then
-		session.gameTimer = patch.gameTimer
-	end
 	if patch.lastRestart ~= nil then
 		session.lastRestart = patch.lastRestart
-	end
-	if patch.currentTower ~= nil then
-		session.currentTower = patch.currentTower
 	end
 	if patch.currentCheckpoint ~= nil then
 		session.currentCheckpoint = patch.currentCheckpoint
 	end
 	if patch.towerTimer ~= nil then
 		session.towerTimer = patch.towerTimer
-	end
-	if patch.mode ~= nil then
-		session.mode = patch.mode
 	end
 	if patch.currentTowerRush ~= nil then
 		session.currentTowerRush = patch.currentTowerRush
@@ -81,12 +61,6 @@ function SessionStore.update(player: Player, patch: SessionPatch): boolean
 	end
 	if patch.currentTowerRushSplitTime ~= nil then
 		session.currentTowerRushSplitTime = patch.currentTowerRushSplitTime
-	end
-	if patch.touchEventBusy ~= nil then
-		session.touchEventBusy = patch.touchEventBusy
-	end
-	if patch.isLoadingTower ~= nil then
-		session.isLoadingTower = patch.isLoadingTower
 	end
 	if patch.debugItemUsed ~= nil then
 		session.debugItemUsed = patch.debugItemUsed
@@ -207,11 +181,14 @@ function SessionStore.currentTowerTime(session: PlayerInfo): number
 		else session.towerTimer
 end
 
-function SessionStore.incrementTimers(deltaTime: number): ()
-	for _, session in sessions do
+function SessionStore.incrementTimers(deltaTime: number, onStep: ((Player, PlayerInfo) -> ())?): ()
+	for player, session in sessions do
 		session.gameTimer += deltaTime
 		if session.currentTower ~= "" and not session.awaitingReady then
 			session.towerTimer += deltaTime
+		end
+		if onStep ~= nil then
+			onStep(player, session)
 		end
 	end
 end

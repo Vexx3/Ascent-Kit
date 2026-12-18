@@ -47,9 +47,11 @@ type SavedBackpackFilters = { groups: { string }, disabled: { string }, excepted
 const PLAYER_DATA_WARN_INTERVAL = 60
 
 const ECONOMY_ROOTS = { "tickets", "ownedShopItems" }
-const COSMETIC_ROOTS = { "ownedCosmetics", "equippedCosmetics" }
+const COSMETIC_ROOTS = { "ownedCosmetics", "completedTowers" }
 const SAVED_RUN_ROOTS = { "savedRuns", "allJumps" }
 const COMPLETION_ROOTS = {
+	"towers",
+	"allJumps",
 	"completedTowers",
 	"completedAjTowers",
 	"towerStats",
@@ -128,8 +130,9 @@ const function connectPlayerData(): ()
 			MenuController.applyEconomy(Data.tickets.Get(), Data.ownedShopItems.Get())
 		end)
 		ProfileWatch.group(Data, COSMETIC_ROOTS, MenuController.applyCosmetics)
+		Data.equippedCosmetics.Observe(MenuController.applyEquippedCosmetics)
 		ProfileWatch.group(Data, SAVED_RUN_ROOTS, function()
-			MenuController.applySavedRuns((Data.Get() :: unknown) :: AccountTypes.PlayerData)
+			MenuController.applySavedRuns(Data.savedRuns.Get(), Data.allJumps.Get())
 		end)
 		ProfileWatch.group(Data, COMPLETION_ROOTS, function()
 			const data = (Data.Get() :: unknown) :: AccountTypes.PlayerData

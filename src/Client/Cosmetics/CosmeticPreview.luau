@@ -9,6 +9,7 @@ const ConfigTypes = require("@Shared/ConfigTypes")
 const InputActions = require("@Client/Settings/InputActions")
 const InstanceDelivery = require("@Shared/InstanceDelivery")
 const MenuUI = require("@Client/UI/Components/MenuUI")
+const PreviewRig = require("@Client/Cosmetics/PreviewRig")
 const Screens = require("@Client/UI/Screens")
 const TrailPreview = require("@Client/Cosmetics/TrailPreview")
 const Trove = require("@Packages/trove")
@@ -372,15 +373,28 @@ function CosmeticPreview.startAsync(category: CosmeticCategory, cosmeticId: stri
 			return nil
 		end
 		const source = Workspace:FindFirstChild("Rig")
-		if not delivered:IsA("Model") or source == nil or not source:IsA("Model") then
+		if source == nil or not source:IsA("Model") then
+			LogService:Warn("Cosmetic previews need a model named Rig in Workspace.")
 			CosmeticPreview.stop()
 			return nil
 		end
 
-		const rig = delivered:Clone()
-		trove:Add(rig, "Destroy")
-		rig:PivotTo(source:GetPivot())
-		rig.Parent = Workspace
+		const rig = PreviewRig.buildAsync(
+			localPlayer,
+			source,
+			delivered,
+			category,
+			cosmeticId,
+			trove,
+			isCurrent
+		)
+		if not isCurrent() then
+			return nil
+		end
+		if rig == nil then
+			CosmeticPreview.stop()
+			return nil
+		end
 		hideSourceRig(source)
 		const walk = playAnimation(rig, category, isCurrent)
 		if not isCurrent() then

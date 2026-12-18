@@ -349,7 +349,9 @@ const function buildPanel(
 	const function bind(name: string, text: string, onPress: () -> ()): GuiButton
 		const button = Instances.expectButton(bar, name, true)
 		Instances.setButtonText(button, text)
-		button.MouseButton1Click:Connect(onPress)
+		button.Activated:Connect(function()
+			onPress()
+		end)
 		return button
 	end
 	const undo = bind("UndoButton", labels.undo, onUndo)

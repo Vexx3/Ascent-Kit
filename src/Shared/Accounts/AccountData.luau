@@ -23,7 +23,7 @@ const dataStoreKey = if RunService:IsStudio()
 	else ProjectConfig.dataStoreKey
 
 const passes: { [string]: Scribe.PassConfig } = {}
-const giftProducts: { [string]: { Id: number, Category: string, Grants: string } } = {}
+const giftProducts: { [string]: Scribe.ProductConfig } = {}
 for name, pass in GamePassesConfig do
 	if EconomyFeatures.gamePassActive(pass) then
 		passes[name] = { Id = pass.id, Category = "GamePass" }
@@ -123,11 +123,15 @@ export type NameSet = Scribe.SetOf<string>
 export type PlayerAccessor = typeof(bundle.Server.Get((nil :: unknown) :: Player))
 
 const AccountData = {
+	--- Use this Scribe accessor in a server Script to load and update profiles.
 	Server = bundle.Server,
+	--- Use this accessor in a LocalScript to observe the local player's replicated fields.
 	Client = bundle.Client,
+	--- Studio uses the configured test mode. Published servers use Live.
 	mode = mode,
 }
 
+--- Returns a read-only view of the loaded profile, or nil while the player is loading.
 function AccountData.read(player: Player): AccountTypes.PlayerData?
 	if bundle.Server.GetState(player) ~= "Ready" then
 		return nil
@@ -139,6 +143,7 @@ function AccountData.onLeave(write: (player: Player) -> ()): ()
 	writeOnLeave = write
 end
 
+--- Waits for a profile. If the first result is StillLoading, retries once before returning the failure reason.
 function AccountData.waitForDataAsync(player: Player): (PlayerAccessor?, Scribe.LifecycleReason?)
 	local data, reason = bundle.Server.WaitForData(player)
 	if data == nil and reason == Scribe.Reason.StillLoading then

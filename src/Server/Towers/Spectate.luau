@@ -21,7 +21,7 @@ const lastAppliedAt: { [Player]: number? } = {}
 const Spectate = {}
 
 const function reportStatus(player: Player, fps: number, song: Sound?, position: number): ()
-	if player.Parent ~= Players or not reports.allow(player) then
+	if player.Parent ~= Players or spectatorCounts[player] == nil or not reports.allow(player) then
 		return
 	end
 
@@ -73,6 +73,7 @@ const function addSpectators(target: Player, change: number): ()
 		spectatorCounts[target] = count
 	else
 		spectatorCounts[target] = nil
+		PlayerAttributes.clearSpectate(target)
 	end
 	PlayerAttributes.publishSpectatorCount(target, count)
 end

@@ -9,17 +9,7 @@ export type Fakes = { [string]: unknown }
 -- module's own type to accept.
 export type Loaded = any
 
-export type Trove = {
-	Add: (self: Trove, value: any, method: string?) -> any,
-	Extend: (self: Trove) -> Trove,
-	Remove: (self: Trove, value: any) -> boolean,
-	Clean: (self: Trove) -> (),
-	Destroy: (self: Trove) -> (),
-}
-
 type Callback = (...any) -> ()
-
-type TroveEntry = { value: any, method: string? }
 
 -- Lune's definitions declare `Instance` alone, and as its own type. The rest is
 -- there when a suite runs, and behaves as the engine's does.
@@ -211,60 +201,23 @@ function Support.signal()
 	}
 end
 
-const function cleanupOne(entry: TroveEntry): ()
-	const value, method = entry.value, entry.method
-	-- Tested apart from `value`: narrowing `any` leaves the solver an error type.
-	const kind = type(value)
-	const members = value :: Fakes
-	if kind == "function" then
-		value()
-	elseif kind == "thread" then
-		task.cancel(value)
-	elseif method ~= nil then
-		value[method](value)
-	elseif kind == "table" and members.Clean ~= nil then
-		value:Clean()
-	elseif members.Disconnect ~= nil then
-		value:Disconnect()
-	else
-		value:Destroy()
-	end
+-- Wally's link names the installed version. Run its cleanup code with the
+-- same scheduler and render bindings as the module under test.
+const trovePackage = assert(
+	string.match(fs.readFile("Packages/trove.lua"), "sleitnick_trove@[%d.]+"),
+	"Run npm run setup to install Trove"
+)
+
+function Support.loadTrove(runService: Fakes): typeof(require("@Packages/trove"))
+	return Support.load(
+		`Packages/_Index/{trovePackage}/trove/init.luau`,
+		{},
+		{ RunService = runService },
+		{ task = task }
+	)
 end
 
-function Support.trove(): Trove
-	const entries: { TroveEntry } = {}
-
-	const function clean(): ()
-		for index = #entries, 1, -1 do
-			const entry = entries[index]
-			entries[index] = nil
-			cleanupOne(entry)
-		end
-	end
-
-	local trove: Trove
-	trove = {
-		Add = function(_self: Trove, value: any, method: string?): any
-			table.insert(entries, { value = value, method = method })
-			return value
-		end,
-		Extend = function(self: Trove): Trove
-			return self:Add(Support.trove())
-		end,
-		Remove = function(_self: Trove, value: any): boolean
-			for index = #entries, 1, -1 do
-				if entries[index].value == value then
-					cleanupOne(table.remove(entries, index) :: TroveEntry)
-					return true
-				end
-			end
-			return false
-		end,
-		Clean = clean,
-		Destroy = clean,
-	}
-	return trove
-end
+Support.trove = Support.loadTrove({}).new
 
 function Support.difficulty(towersConfig: unknown): typeof(require("@Shared/Towers/Difficulty"))
 	return Support.load("src/Shared/Towers/Difficulty.luau", {

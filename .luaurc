@@ -12,6 +12,6 @@
     "DevPackages": "DevPackages",
     "ServerNetwork": "generated/Network/server",
     "SharedNetwork": "generated/Network/shared",
-    "lune": "~/.lune/.typedefs/0.11.1/"
+    "lune": "~/.lune/.typedefs/0.11.2/"
   }
 }

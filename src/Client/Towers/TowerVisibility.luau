@@ -14,6 +14,8 @@ storage.Name = "__TowerVisibilityStorage"
 
 -- Each tower owns one Obby, and Workspace owns the Lobby.
 const hidden: { [Instance]: Instance? } = {}
+-- Used only to decide whether a visibility move needs a loading frame.
+const sizeHints = setmetatable({} :: { [Instance]: number? }, { __mode = "k" })
 local currentBehavior: TowerLoadingBehavior = "Load All"
 local currentTower = ""
 local visibilityPass: thread? = nil
@@ -29,7 +31,9 @@ const function setVisibleAsync(
 		return
 	end
 
-	LoadingScreen.presentAsync("Visibility", message, #container:GetDescendants())
+	const size = sizeHints[container] or #container:GetDescendants()
+	sizeHints[container] = size
+	LoadingScreen.presentAsync("Visibility", message, size)
 	if container.Parent ~= (if visible then storage else parent) then
 		return
 	end

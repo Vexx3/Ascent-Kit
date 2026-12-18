@@ -45,6 +45,7 @@ struct TowerLoad {
     loadId: u32,
     reuseCharacter: boolean,
     reloadClientObjects: boolean,
+    useCachedObjects: boolean,
     spawnCFrame: CFrame,
     clientObjects: InstanceDelivery?
 }
@@ -140,11 +141,6 @@ struct SettingsPatch {
     customChoices: map { [string(..64)]: string(..200) }?
 }
 
-struct EquippedCosmetics {
-    Trail: string?,
-    Aura: string?
-}
-
 struct CompletionData {
     completedTowers: string[],
     completedAjTowers: string[],
@@ -154,37 +150,10 @@ struct CompletionData {
     elo: u32
 }
 
-enum ShopCategory = { Items, Trails, Auras }
 enum Rarity = { Uncommon, Rare, Epic, Legendary, Mythic }
 enum CosmeticCategory = { Trails, Auras }
 
-struct ShopCatalogItem {
-    name: string,
-    description: string,
-    price: f64,
-    category: ShopCategory,
-    rarity: Rarity,
-    icon: string,
-    featuredOnly: boolean?
-}
-
-map ShopCatalog = { [string]: ShopCatalogItem }
-
-struct FeaturedWindow {
-    serverTime: f64,
-    refreshStartedAt: f64,
-    refreshEndsAt: f64,
-    seed: f64,
-    discountPercent: f64
-}
-
-struct TicketShopState {
-    success: boolean,
-    tickets: f64,
-    ownedShopItems: string[],
-    items: ShopCatalog,
-    featured: FeaturedWindow
-}
+map ShopToolIcons = { [string]: string }
 
 struct TicketShopPurchaseResult {
     success: boolean,
@@ -200,8 +169,7 @@ struct PublicCosmetic {
     category: CosmeticCategory,
     rarity: Rarity,
     hint: string,
-    unlocked: boolean,
-    equipped: boolean
+    unlocked: boolean
 }
 
 map PublicCosmetics = { [string]: PublicCosmetic }
@@ -213,15 +181,13 @@ struct CosmeticsCatalog {
 
 struct CosmeticsState {
     success: boolean,
-    catalog: CosmeticsCatalog,
-    equippedCosmetics: EquippedCosmetics
+    catalog: CosmeticsCatalog
 }
 
 struct CosmeticsResult {
     success: boolean,
     code: string,
-    message: string,
-    state: CosmeticsState?
+    message: string
 }
 
 struct PersonalServerSettingsState {
@@ -359,13 +325,6 @@ event RejoinLastPersonalServer {
 function RequestEverpresentCOs {
     Yield: Coroutine,
     Return: InstanceDelivery?
-}
-
-event UpdateTowerTimer {
-    From: Server,
-    Type: Unreliable,
-    Call: SingleAsync,
-    Data: f32
 }
 
 event ReportSpectateStatus {
@@ -649,9 +608,9 @@ function GetTimesBoard {
     Return: TimesBoard?
 }
 
-function GetTicketShopState {
+function GetShopToolIcons {
     Yield: Coroutine,
-    Return: TicketShopState
+    Return: ShopToolIcons
 }
 
 function PurchaseTicketShopItem {
@@ -682,13 +641,6 @@ function SetEquippedCosmetic {
     Return: CosmeticsResult
 }
 
-event CosmeticsStateUpdate {
-    From: Server,
-    Type: Reliable,
-    Call: ManyAsync,
-    Data: CosmeticsState
-}
-
 function PreviewCosmetic {
     Yield: Coroutine,
     Data: (CosmeticCategory, string(..64), u32),
@@ -706,7 +658,7 @@ event CleanupClientObjects {
     From: Client,
     Type: Reliable,
     Call: SingleAsync,
-    Data: u32
+    Data: (u32, boolean)
 }
 
 enum NotificationKind = { Info, Award, Purchase, Error }

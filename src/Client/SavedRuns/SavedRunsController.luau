@@ -572,9 +572,9 @@ function SavedRunsController.setup(root: GuiObject): ()
 	redraw()
 end
 
-function SavedRunsController.applyPlayerData(data: AccountTypes.PlayerData): ()
-	savedRuns = table.clone(data.savedRuns)
-	allJumpsWins = data.allJumps
+function SavedRunsController.applyPlayerData(runs: { [number]: SavedRun }, allJumps: number): ()
+	savedRuns = runs
+	allJumpsWins = allJumps
 	refreshLockButton()
 	if started then
 		redraw()

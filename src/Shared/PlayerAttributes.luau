@@ -5,6 +5,7 @@ type PlayerMode = TowerTypes.PlayerMode
 export type Name =
 	"CurrentTower"
 	| "TowerTimer"
+	| "TowerTimerStartedAt"
 	| "RunMode"
 	| "CurrentTowerRush"
 	| "CurrentTowerRushIndex"
@@ -19,7 +20,6 @@ export type Name =
 
 type Run = {
 	currentTower: string,
-	towerTimer: number,
 	mode: PlayerMode,
 	currentTowerRush: string,
 	currentTowerRushIndex: number,
@@ -36,13 +36,27 @@ end
 
 function PlayerAttributes.publishRun(player: Player, run: Run): ()
 	player:SetAttribute("CurrentTower", run.currentTower)
-	player:SetAttribute("TowerTimer", run.towerTimer)
 	player:SetAttribute("RunMode", run.mode)
 	player:SetAttribute("CurrentTowerRush", run.currentTowerRush)
 	player:SetAttribute("CurrentTowerRushIndex", run.currentTowerRushIndex)
 	player:SetAttribute("BoostItemNames", run.boostItemNames)
 	player:SetAttribute("Modifiers", run.modifiers)
 	player:SetAttribute("WinningDisabled", if run.winningDisabled then true else nil)
+end
+
+-- A nil start time holds the display during a load. Official run times stay in SessionStore.
+function PlayerAttributes.publishTimer(player: Player, elapsed: number, now: number?): ()
+	if now ~= nil then
+		const start = now - elapsed
+		const current = player:GetAttribute("TowerTimerStartedAt")
+		if type(current) == "number" and math.abs(start - current) < 0.1 then
+			return
+		end
+		player:SetAttribute("TowerTimerStartedAt", start)
+	else
+		player:SetAttribute("TowerTimerStartedAt", nil)
+	end
+	player:SetAttribute("TowerTimer", elapsed)
 end
 
 function PlayerAttributes.publishSpectate(
@@ -58,6 +72,13 @@ function PlayerAttributes.publishSpectate(
 	player:SetAttribute("SpectateSampleAt", sampledAt)
 end
 
+function PlayerAttributes.clearSpectate(player: Player): ()
+	player:SetAttribute("ReportedFPS", nil)
+	player:SetAttribute("SpectateSong", nil)
+	player:SetAttribute("SpectateSongPosition", nil)
+	player:SetAttribute("SpectateSampleAt", nil)
+end
+
 function PlayerAttributes.publishSpectatorCount(player: Player, count: number): ()
 	player:SetAttribute("SpectatorCount", if count > 0 then count else nil)
 end
@@ -71,7 +92,11 @@ function PlayerAttributes.currentTower(player: Player): string?
 	return if type(value) == "string" and value ~= "" then value else nil
 end
 
-function PlayerAttributes.towerTimer(player: Player): number
+function PlayerAttributes.towerTimer(player: Player, now: number): number
+	const start = player:GetAttribute("TowerTimerStartedAt")
+	if type(start) == "number" then
+		return math.max(0, now - start)
+	end
 	const value = player:GetAttribute("TowerTimer")
 	return if type(value) == "number" then value else 0
 end

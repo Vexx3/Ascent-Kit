@@ -9,6 +9,7 @@ const CompletionsController = require("@Client/Towers/Completions/CompletionsCon
 const ConfigTypes = require("@Shared/ConfigTypes")
 const Confirmations = require("@Client/Settings/Confirmations")
 const CosmeticPreview = require("@Client/Cosmetics/CosmeticPreview")
+const CosmeticTypes = require("@Shared/Cosmetics/CosmeticTypes")
 const CosmeticsMenu = require("@Client/Cosmetics/CosmeticsMenu")
 const CreditsController = require("@Client/Credits/CreditsController")
 const EconomyFeatures = require("@Shared/Shop/EconomyFeatures")
@@ -159,18 +160,14 @@ end
 
 const function matchSpectatorTextSize(refs: MenuRefs): ()
 	const version = refs.placeVersionLabel
-	if version == nil then
+	const label = Instances.findLabel(refs.hud, "SpectatorsLabel", true)
+	if version == nil or label == nil then
 		return
 	end
 	const styled = version:GetStyled("TextSize")
-	const size = if type(styled) == "number" then styled else version.TextSize
-	for _, name in { "SpectatorsLabel", "SpectatorCount" } do
-		if const label = Instances.findLabel(refs.hud, name, true) then
-			label.TextSize = size
-			label.TextScaled = false
-			label.AutomaticSize = Enum.AutomaticSize.XY
-		end
-	end
+	label.TextSize = if type(styled) == "number" then styled else version.TextSize
+	label.TextScaled = false
+	label.AutomaticSize = Enum.AutomaticSize.XY
 end
 
 const function updateGroups(refs: MenuRefs): ()
@@ -595,14 +592,23 @@ function MenuController.applyCosmetics(): ()
 	end
 end
 
+function MenuController.applyEquippedCosmetics(equipped: CosmeticTypes.EquippedCosmetics): ()
+	if EconomyFeatures.cosmeticsEnabled() then
+		CosmeticsMenu.applyEquipped(equipped)
+	end
+end
+
 function MenuController.applyCompletions(data: PlayerData): ()
 	CompletionsController.update(data)
 	TeleportController.applyPlayerData(data)
 	LeaderboardsController.applyPlayerData(data)
 end
 
-function MenuController.applySavedRuns(data: PlayerData): ()
-	SavedRunsController.applyPlayerData(data)
+function MenuController.applySavedRuns(
+	runs: { [number]: AccountTypes.SavedRun },
+	allJumps: number
+): ()
+	SavedRunsController.applyPlayerData(runs, allJumps)
 end
 
 function MenuController.startAsync(): ()

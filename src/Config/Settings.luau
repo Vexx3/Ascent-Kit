@@ -15,9 +15,9 @@ const Settings: ConfigTypes.Settings = {
 	-- Seconds the restart key is held, in Hold. 0 restarts at once, and the
 	-- most is Config > Project's maximumQuickResetDelay (3 as shipped).
 	quickResetDelay = 1,
-	-- Dying or resetting in a tower starts it again from the bottom, in every
-	-- mode. Off, a death ends a Normal run and sends All Jumps and Practice back
-	-- to their checkpoint.
+	-- Restart when the character dies or the player uses Roblox's reset.
+	-- Recoverable damage in All Jumps and Practice always returns the player
+	-- to the last checkpoint, or to the tower spawn if none was placed.
 	restartOnDeath = false,
 	-- Truss Fix: steadier physics on very high frame rates.
 	highFPSPhysicsFix = false,
@@ -59,10 +59,8 @@ const Settings: ConfigTypes.Settings = {
 	-- Keep the player's own progress to themselves: their far messages are
 	-- not sent, in chat or on Discord. See farMessages in Config > Chat.
 	disableProgress = false,
-	-- Show tower wins in chat at all, and if so, only Normal ones rather than
-	-- All Jumps ones too.
+	-- Show Normal and All Jumps wins in chat.
 	winMessages = true,
-	legitWinMessagesOnly = false,
 	-- Hide switched-off backpack items instead of showing them greyed out.
 	hideDisabledItems = false,
 	-- Hide other players: "Off", "Not Friended", "Everyone Else", "Near",

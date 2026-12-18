@@ -23,30 +23,26 @@ end)
 Support.roblox.implementMethod("Humanoid", "ApplyDescriptionAsync", function()
 	coroutine.yield("appearance")
 end)
-const preview = Support.load("src/Server/Cosmetics/PreviewRig.luau", {
+const template = Instance.new("Trail")
+template.Name = "TestTrail"
+Instance.new("LocalScript").Parent = template
+const delivery = Support.load(
+	"src/Shared/InstanceDelivery.luau",
+	{ ["@Shared/Tags"] = Support.tags },
+	{}
+)
+const preview = Support.load("src/Server/Cosmetics/PreviewAssets.luau", {
 	["@Shared/ConfigTypes"] = {},
-	["@Server/Cooldown"] = {
-		every = function()
-			return {
-				allow = function()
-					return true
-				end,
-			}
-		end,
-	},
-	["@Shared/InstanceDelivery"] = Support.load(
-		"src/Shared/InstanceDelivery.luau",
-		{ ["@Shared/Tags"] = Support.tags },
-		{}
-	),
+	["@Server/Cooldown"] = Support.cooldown,
+	["@Shared/InstanceDelivery"] = delivery,
 	["@Server/Cosmetics/CosmeticAssets"] = {
-		dressTrail = function()
-			return true
+		findTemplate = function()
+			return template
 		end,
 	},
 	["@Server/Cosmetics/CosmeticUnlocks"] = {
 		getCosmetic = function()
-			return {}
+			return { bodyPart = "Torso" }
 		end,
 	},
 	["@Shared/Shop/EconomyFeatures"] = {
@@ -54,23 +50,46 @@ const preview = Support.load("src/Server/Cosmetics/PreviewRig.luau", {
 			return true
 		end,
 	},
-}, { Players = players, Workspace = world })
+}, { Players = players })
+
+const descriptor = preview.send(player, "Trails", "test", 2)
+const inbox = Support.child(playerGui, "AscentDeliveries")
+const asset = delivery.find(inbox, descriptor)
+assert(
+	asset and asset:GetAttribute("BodyPart") == "Torso",
+	"attachment options travel with the asset"
+)
+assert(
+	descriptor.descendants == 1 and asset:FindFirstChild("TestTrail"),
+	"only the cosmetic is delivered"
+)
+assert(template:FindFirstChildOfClass("LocalScript"), "the server template remains intact")
+assert(#player:GetChildren() == 1, "the asset stays in the requesting player's inbox")
+preview.clear(player, 1)
+assert(asset.Parent == inbox, "a late stop cannot clear a newer preview")
+
+const localRig = Support.load("src/Client/Cosmetics/PreviewRig.luau", {
+	["@Shared/ConfigTypes"] = {},
+	["@Shared/Cosmetics/CosmeticAppearance"] = {},
+	["@Shared/InstanceDelivery"] = delivery,
+	["@Packages/trove"] = { new = Support.trove },
+}, { Workspace = world })
+local current = true
 local result
+const trove = Support.trove()
 const build = coroutine.create(function()
-	result = preview.buildAsync(player, "Trails", "test", 1)
+	result = localRig.buildAsync(player, rig, asset, "Trails", "test", trove, function()
+		return current
+	end)
 end)
 const ok, state = coroutine.resume(build)
 assert(ok and state == "appearance", tostring(state))
-preview.clear(player, 1)
+assert(#inbox:GetChildren() == 2, "the local mannequin is hidden while loading")
+current = false
+trove:Clean()
+preview.clear(player, 2)
 assert(coroutine.resume(build))
-assert(result == nil, "cancelled avatar build must not become the active preview")
-const inbox = playerGui:FindFirstChild("AscentDeliveries")
-assert(inbox ~= nil, "the mannequin is built in the player's own PlayerGui")
-assert(#inbox:GetChildren() == 0, "cancelled build must not leak a mannequin")
-assert(
-	#player:GetChildren() == 1,
-	"nothing is parented to the Player itself, which every client sees"
-)
-print("PASS preview cancellation during appearance loading")
-
+assert(result == nil, "a cancelled preview must not reappear")
+assert(#inbox:GetChildren() == 0, "cancelling releases the mannequin and cosmetic")
+print("PASS private cosmetic delivery and local avatar cancellation")
 return nil

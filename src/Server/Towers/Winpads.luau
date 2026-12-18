@@ -1,4 +1,5 @@
 const LogService = game:GetService("LogService")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const ServerStorage = game:GetService("ServerStorage")
 
 const AnnouncementsService = require("@Server/Announcements/AnnouncementsService")
@@ -17,6 +18,7 @@ const PersonalBests = require("@Server/Towers/PersonalBests")
 const PlayerState = require("@Server/Accounts/PlayerState")
 const Progress = require("@Server/Accounts/Progress")
 const SessionStore = require("@Server/Accounts/SessionStore")
+const Tags = require("@Shared/Tags")
 const Tickets = require("@Server/Shop/Tickets")
 const Touch = require("@Shared/Towers/Touch")
 const TowerRegistry = require("@Server/Towers/TowerRegistry")
@@ -209,7 +211,7 @@ const function rejectWin(
 	end
 end
 
-const function onPlayerTouchedWinpad(
+const function onPlayerTouchedWinpadAsync(
 	player: Player,
 	towerName: string,
 	endingId: string,
@@ -271,8 +273,7 @@ const function onPlayerTouchedWinpad(
 end
 
 const function setupWinpad(towerName: string, winpad: BasePart, tower: TowerInfo): ()
-	const particles = WINPAD_PARTICLES:Clone()
-	particles.Parent = winpad
+	winpad:AddTag(Tags.winpad)
 
 	local endingId = Attributes.getString(winpad, "EndingID") or ""
 	if endingId == "" then
@@ -294,7 +295,7 @@ const function setupWinpad(towerName: string, winpad: BasePart, tower: TowerInfo
 	tower.endings[endingId] = ending
 
 	Touch.registerPlayerTouch(winpad, function(player)
-		onPlayerTouchedWinpad(player, towerName, endingId, tower, ending)
+		onPlayerTouchedWinpadAsync(player, towerName, endingId, tower, ending)
 	end)
 end
 
@@ -305,6 +306,7 @@ function Winpads.start(): ()
 		return
 	end
 	started = true
+	WINPAD_PARTICLES:Clone().Parent = ReplicatedStorage
 
 	TowerRegistry.forEach(function(acronym, tower)
 		for _, winpad in tower.folder:QueryDescendants("BasePart#WinPad") do

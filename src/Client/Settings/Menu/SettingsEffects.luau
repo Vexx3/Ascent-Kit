@@ -261,8 +261,7 @@ function SettingsEffects.setupAlignmentDot(dotFrame: GuiObject?): (boolean) -> (
 		return function(_enabled: boolean) end
 	end
 
-	const following = Trove.new()
-	rootTrove:Add(following)
+	const following = rootTrove:Extend()
 	const function place(): ()
 		centreDot(dotFrame)
 	end

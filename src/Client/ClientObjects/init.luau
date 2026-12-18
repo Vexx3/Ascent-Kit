@@ -69,16 +69,9 @@ const function processDescendant(descendant: Instance, orphaned: boolean): ()
 	const name = descendant.Name
 
 	if name == "ClientObject" then
-		local found = false
-		for _, child in parent:GetChildren() do
-			if child.Name == "ClientObject" then
-				if found then
-					warn(`Double ClientObject in: {parent.Name}`)
-					child:Destroy()
-				else
-					found = true
-				end
-			end
+		if parent:FindFirstChild(name) ~= descendant then
+			warn(`Double ClientObject in: {parent.Name}`)
+			descendant:Destroy()
 		end
 	elseif name == "ClientObjectScript" or name == "RunRepoScript" then
 		if
@@ -204,10 +197,7 @@ const function installEverpresent(delivery: Instance): boolean
 	loadingEverpresent = true
 	const clone = delivery:Clone()
 	InstanceDelivery.resume(clone)
-	const success, message = pcall(function(): boolean
-		loadClientObjects(clone, true, "EverpresentCOs")
-		return true
-	end)
+	const success, message = pcall(loadClientObjects, clone, true, "EverpresentCOs")
 	loadingEverpresent = false
 	if success then
 		return true

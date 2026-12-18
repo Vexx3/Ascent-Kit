@@ -2,13 +2,30 @@ const Support = require("./Support")
 const Vector3 = Support.engine.Vector3
 const CFrame = Support.engine.CFrame
 
+do
+	const attributes = Support.load("src/Shared/PlayerAttributes.luau", {
+		["@Shared/Towers/TowerTypes"] = {},
+	}, {})
+	const player = Support.engine.Instance.new("Player")
+	attributes.publishTimer(player, 38, nil)
+	assert(attributes.towerTimer(player, 1000) == 38, "the timer is held while loading")
+	attributes.publishTimer(player, 38, 1000)
+	assert(attributes.towerTimer(player, 1005) == 43, "spectators can join a running timer")
+	attributes.publishTimer(player, 43.01, 1005)
+	assert(attributes.towerTimer(player, 1006) == 44, "minor clock differences do not resync")
+	attributes.publishTimer(player, 42, 1006)
+	assert(attributes.towerTimer(player, 1007) == 43, "a clock drift is corrected")
+	attributes.publishTimer(player, 0, nil)
+	assert(attributes.towerTimer(player, 1009) == 0, "a restart holds at zero")
+end
+
 const function plate(z: number)
 	return { CFrame = CFrame.new(0, 0, z), Size = Vector3.new(20, 2, 4) }
 end
 
 const function fixture(plates: { Support.Loaded }?)
 	const step = Support.signal()
-	const state = { advanced = 0 }
+	const state = { advanced = 0, timerUpdates = 0 }
 	const checkpoints = plates or { plate(0) }
 	const checkpoint = checkpoints[1]
 	state.checkpoint = checkpoint
@@ -24,19 +41,22 @@ const function fixture(plates: { Support.Loaded }?)
 		currentTower = "ToX",
 		currentCheckpoint = 1,
 		towerTimer = 0,
+		awaitingReady = false,
 		loadId = 1,
 	}
 	state.session = session
 
 	Support.load("src/Server/Towers/Timer.luau", {
-		["@ServerNetwork/BlinkServer"] = { UpdateTowerTimer = { Fire = function() end } },
-		["@Server/Accounts/PlayerState"] = { updatePlayerInfoStats = function() end },
-		["@Config/Project"] = { checkpointInterval = 0.25, timerSyncInterval = 1000 },
+		["@Server/Accounts/PlayerState"] = {
+			syncTimer = function()
+				state.timerUpdates += 1
+			end,
+		},
+		["@Config/Project"] = { checkpointInterval = 0.25, timerSyncInterval = 0.25 },
 		["@Server/Accounts/SessionStore"] = {
-			forEach = function(callback)
+			incrementTimers = function(_deltaTime: number, callback)
 				callback(session.player, session)
 			end,
-			incrementTimers = function() end,
 			advanceCheckpoint = function()
 				state.advanced += 1
 				session.currentCheckpoint += 1
@@ -59,6 +79,19 @@ const function fixture(plates: { Support.Loaded }?)
 
 	return state
 end
+
+const waiting = fixture()
+waiting.session.awaitingReady = true
+waiting.moveTo(Vector3.zero)
+assert(waiting.advanced == 0, "a loading character must not claim checkpoints")
+assert(waiting.timerUpdates == 0, "a paused timer must not send an update every step")
+waiting.session.awaitingReady = false
+waiting.session.towerTimer = 1000
+waiting.moveTo(Vector3.zero)
+assert(
+	waiting.timerUpdates == 1 and waiting.advanced == 1,
+	"a ready run resumes at the next sample"
+)
 
 const walked = fixture()
 walked.moveTo(Vector3.new(0, 0, -10))

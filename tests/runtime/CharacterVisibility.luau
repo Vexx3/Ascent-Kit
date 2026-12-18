@@ -172,7 +172,7 @@ end
 cacheCharacter(character)
 const module = Support.load("src/Client/Cosmetics/CosmeticsVisibility.luau", {
 	["@Shared/ConfigTypes"] = {},
-	["@Packages/trove"] = { new = Support.trove },
+	["@Packages/trove"] = Support.loadTrove(runService),
 }, {
 	Players = {
 		LocalPlayer = player,
@@ -183,7 +183,6 @@ const module = Support.load("src/Client/Cosmetics/CosmeticsVisibility.luau", {
 		end,
 	},
 	Workspace = workspace,
-	RunService = runService,
 })
 local resetDuringCamera = false
 const function frame(distance: number, givenFade: number?)

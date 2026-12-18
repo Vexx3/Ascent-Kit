@@ -81,14 +81,13 @@ function Window.createAsync(pluginObject: Plugin, options: Options): Window
 		}))
 	end
 
-	local scheduled = false
+	local scheduled: thread? = nil
 	const function schedule(): ()
-		if scheduled or not widget.Enabled then
+		if scheduled ~= nil or not widget.Enabled then
 			return
 		end
-		scheduled = true
-		task.delay(LIVE_DELAY, function()
-			scheduled = false
+		scheduled = task.delay(LIVE_DELAY, function()
+			scheduled = nil
 			refresh()
 		end)
 	end
@@ -124,6 +123,10 @@ function Window.createAsync(pluginObject: Plugin, options: Options): Window
 			widget.Enabled = true
 		end,
 		destroy = function()
+			if scheduled ~= nil then
+				task.cancel(scheduled)
+				scheduled = nil
+			end
 			for _, connection in connections do
 				connection:Disconnect()
 			end

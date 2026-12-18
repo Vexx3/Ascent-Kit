@@ -101,6 +101,8 @@ const function readCosmetic(model: Instance, base: CosmeticItem?): CosmeticItem?
 			then hint
 			else (if base ~= nil then base.hint else nil),
 		unlocks = if #rules > 0 then rules else (if base ~= nil then base.unlocks else {}),
+		position0 = if base ~= nil then base.position0 else nil,
+		position1 = if base ~= nil then base.position1 else nil,
 		bodyPart = (model:GetAttribute("BodyPart") :: string?)
 			or (if base ~= nil then base.bodyPart else nil),
 		attachmentName = (model:GetAttribute("AttachmentName") :: string?)

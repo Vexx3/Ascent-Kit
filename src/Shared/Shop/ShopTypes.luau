@@ -10,22 +10,6 @@ export type PublicItem = {
 	featuredOnly: boolean?,
 }
 
-export type FeaturedWindow = {
-	serverTime: number,
-	refreshStartedAt: number,
-	refreshEndsAt: number,
-	seed: number,
-	discountPercent: number,
-}
-
-export type State = {
-	success: boolean,
-	tickets: number,
-	ownedShopItems: { string },
-	items: { [string]: PublicItem },
-	featured: FeaturedWindow,
-}
-
 export type PurchaseResult = {
 	success: boolean,
 	code: string,

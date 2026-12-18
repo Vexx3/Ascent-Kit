@@ -96,17 +96,7 @@ const function missingSpawn(info: TowerModel.TowerInfo, problems: { Problem }): 
 end
 
 const function winpadNaming(info: TowerModel.TowerInfo, problems: { Problem }): ()
-	const nearMisses: { BasePart } = {}
-	for _, descendant in info.instance:GetDescendants() do
-		if
-			descendant:IsA("BasePart")
-			and descendant.Name ~= TowerModel.WINPAD_NAME
-			and string.lower(descendant.Name) == string.lower(TowerModel.WINPAD_NAME)
-		then
-			table.insert(nearMisses, descendant)
-		end
-	end
-
+	const nearMisses = info.misnamedWinpads
 	if #nearMisses > 0 then
 		Validate.report(problems, {
 			severity = "error",
@@ -141,29 +131,25 @@ const function winpadNaming(info: TowerModel.TowerInfo, problems: { Problem }): 
 end
 
 const function checkpointGaps(info: TowerModel.TowerInfo, problems: { Problem }): ()
-	const numbers = info.checkpointNumbers
-	if #numbers == 0 then
-		return
-	end
-
-	const missing: { string } = {}
-	for index = 1, numbers[#numbers] do
-		if table.find(numbers, index) == nil then
-			table.insert(missing, tostring(index))
+	local expected = 1
+	for _, number in info.checkpointNumbers do
+		if number < expected then
+			continue
 		end
-	end
-
-	if #missing > 0 then
+		if number == expected then
+			expected += 1
+			continue
+		end
 		Validate.report(problems, {
 			severity = "error",
 			title = "Checkpoints skip a number",
-			detail = `{listed(missing)} {isOrAre(#missing)} missing. The tower stops loading `
-				.. "checkpoints at the first gap.",
+			detail = `Checkpoint {expected} is missing. Number the parts from 1 without gaps.`,
 			fixLabel = "Renumber by height",
 			fix = function()
 				Validate.renumberCheckpoints(info)
 			end,
 		})
+		return
 	end
 end
 
@@ -197,8 +183,7 @@ const function strayCheckpoints(info: TowerModel.TowerInfo, problems: { Problem 
 	Validate.report(problems, {
 		severity = "error",
 		title = "Something in the checkpoints isn't a checkpoint",
-		detail = `"{first.Name}" is a {first.ClassName}. The checkpoints folder should only hold `
-			.. "parts named 1, 2, 3 and so on.",
+		detail = `"{first.Name}" is a {first.ClassName}. Use parts named 1, 2, 3 and so on, without leading zeros.`,
 		show = strays,
 		showLabel = `Select {itOrThem(#strays)}`,
 	})
@@ -206,7 +191,11 @@ end
 
 const function checkpointsOutsideTower(info: TowerModel.TowerInfo, problems: { Problem }): ()
 	const folder = info.editableCheckpoints
-	if folder == nil or info.instance:FindFirstChildWhichIsA("BasePart", true) == nil then
+	if
+		folder == nil
+		or #info.checkpointNumbers == 0
+		or info.instance:FindFirstChildWhichIsA("BasePart", true) == nil
+	then
 		return
 	end
 	-- Shown checkpoints sit inside the tower, and must not stretch it to reach themselves.

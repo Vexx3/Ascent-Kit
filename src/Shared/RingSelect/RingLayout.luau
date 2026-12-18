@@ -18,6 +18,8 @@ type TowerEntry = {
 	tower: ConfigTypes.Tower,
 }
 
+-- The hub's tower catalogue is fixed for the life of the place.
+const towersByArea: { [string]: { TowerEntry }? } = {}
 const RingLayout = {}
 
 function RingLayout.cards(world: World): { Card }
@@ -56,6 +58,10 @@ function RingLayout.selected(card: Card, onSub: boolean): Area
 end
 
 function RingLayout.towers(areaId: string): { TowerEntry }
+	const cached = towersByArea[areaId]
+	if cached ~= nil then
+		return cached
+	end
 	const wholeAreaExtended = ExtendedCompletions.isExtendedArea(areaId)
 	const entries: { TowerEntry } = {}
 	for acronym, tower in Difficulty.towersInArea(areaId) do
@@ -74,6 +80,7 @@ function RingLayout.towers(areaId: string): { TowerEntry }
 		end
 		return a.acronym < b.acronym
 	end)
+	towersByArea[areaId] = table.freeze(entries)
 	return entries
 end
 

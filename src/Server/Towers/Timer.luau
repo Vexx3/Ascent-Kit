@@ -1,6 +1,5 @@
 const RunService = game:GetService("RunService")
 
-const BlinkServer = require("@ServerNetwork/BlinkServer")
 const PlayerState = require("@Server/Accounts/PlayerState")
 const ProjectConfig = require("@Config/Project")
 const SessionStore = require("@Server/Accounts/SessionStore")
@@ -65,19 +64,10 @@ const function segmentTouchesPart(from: Vector3, to: Vector3, part: BasePart): b
 	return overlaps
 end
 
-const function syncTimerIfNeeded(session: TowerTypes.PlayerInfo, deltaTime: number): ()
-	if session.currentTower == "" then
-		return
-	end
-
-	if crossedInterval(session.towerTimer, deltaTime, ProjectConfig.timerSyncInterval) then
-		BlinkServer.UpdateTowerTimer.Fire(session.player, session.towerTimer)
-	end
-end
-
 const function checkCheckpointProgress(player: Player, session: TowerTypes.PlayerInfo): ()
 	const character = player.Character
-	if session.currentTower == "" or character == nil then
+	if session.currentTower == "" or session.awaitingReady or character == nil then
+		lastSamples[player] = nil
 		return
 	end
 
@@ -88,6 +78,7 @@ const function checkCheckpointProgress(player: Player, session: TowerTypes.Playe
 
 	const checkpoint: BasePart? = tower.checkpoints[session.currentCheckpoint]
 	if checkpoint == nil then
+		lastSamples[player] = nil
 		return
 	end
 
@@ -99,12 +90,15 @@ const function checkCheckpointProgress(player: Player, session: TowerTypes.Playe
 		previous ~= nil
 		and previous.character == character
 		and previous.loadId == session.loadId
-		and (position - previous.position).Magnitude <= MAX_SWEEP_DISTANCE
 	then
-		from = previous.position
+		if (position - previous.position).Magnitude <= MAX_SWEEP_DISTANCE then
+			from = previous.position
+		end
+		previous.position = position
+	else
+		lastSamples[player] =
+			{ position = position, character = character, loadId = session.loadId }
 	end
-
-	lastSamples[player] = { position = position, character = character, loadId = session.loadId }
 
 	local target: BasePart? = checkpoint
 	while target ~= nil and segmentTouchesPart(from, position, target) do
@@ -117,18 +111,12 @@ const function onStep(deltaTime: number): ()
 	elapsedTime += deltaTime
 	debug.profilebegin("Ascent_ServerStep")
 
-	SessionStore.incrementTimers(deltaTime)
-
-	const updatesStats = crossedInterval(elapsedTime, deltaTime, ProjectConfig.timerSyncInterval)
+	const checksTimers = crossedInterval(elapsedTime, deltaTime, ProjectConfig.timerSyncInterval)
 	const checksCheckpoints =
 		crossedInterval(elapsedTime, deltaTime, ProjectConfig.checkpointInterval)
-	SessionStore.forEach(function(player, session)
-		syncTimerIfNeeded(session, deltaTime)
-
-		if updatesStats then
-			debug.profilebegin("Ascent_UpdatePlayerStats")
-			PlayerState.updatePlayerInfoStats(session)
-			debug.profileend()
+	SessionStore.incrementTimers(deltaTime, function(player, session)
+		if checksTimers and session.currentTower ~= "" and not session.awaitingReady then
+			PlayerState.syncTimer(session)
 		end
 
 		if checksCheckpoints then

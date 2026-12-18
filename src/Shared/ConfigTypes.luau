@@ -737,6 +737,7 @@ export type Project = {
 	timerSyncInterval: number,
 	checkpointInterval: number,
 	restartCooldown: number,
+	cacheClientObjects: boolean?,
 	restartResetsTowerRush: boolean,
 	winpadInterval: number,
 	winpadsChangeColor: boolean,
@@ -948,7 +949,6 @@ export type Settings = {
 	showSpectatorCount: boolean,
 	keyOverlay: boolean,
 	winMessages: boolean,
-	legitWinMessagesOnly: boolean,
 	checkpointCamera: boolean,
 	checkpointTransparency: number,
 	checkpointButtons: boolean,
@@ -1003,7 +1003,6 @@ export type SettingKey =
 	| "showSpectatorCount"
 	| "fpsCapSkipped"
 	| "winMessages"
-	| "legitWinMessagesOnly"
 
 export type KeybindAction =
 	"quickRestart"

@@ -84,20 +84,8 @@ function NetworkDefaults.start(): ()
 	BlinkServer.StartModifierRun.On(modifiersOff)
 	BlinkServer.SetPersonalServerSharing.On(refusedSettings)
 	BlinkServer.RegeneratePersonalServerCode.On(refusedSettings)
-	BlinkServer.GetTicketShopState.On(function()
-		return {
-			success = false,
-			tickets = 0,
-			ownedShopItems = {},
-			items = {},
-			featured = {
-				serverTime = 0,
-				refreshStartedAt = 0,
-				refreshEndsAt = 0,
-				seed = 0,
-				discountPercent = 0,
-			},
-		}
+	BlinkServer.GetShopToolIcons.On(function()
+		return {}
 	end)
 	BlinkServer.PurchaseTicketShopItem.On(function()
 		return {
@@ -115,11 +103,10 @@ function NetworkDefaults.start(): ()
 		return {
 			success = false,
 			catalog = { Trails = {}, Auras = {} },
-			equippedCosmetics = {},
 		}
 	end)
 	BlinkServer.SetEquippedCosmetic.On(function()
-		return { success = false, code = "Unavailable", message = "", state = nil }
+		return { success = false, code = "Unavailable", message = "" }
 	end)
 end
 

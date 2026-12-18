@@ -123,7 +123,9 @@ const function buildDetailed(refs: Refs, areaId: string, data: PlayerData?): { F
 
 		const color, outline = Difficulty.getTowerColors(entry.acronym)
 		const beaten = data ~= nil and RingLayout.isBeaten(data, entry.acronym)
-		const allJumpsOnly = data ~= nil and RingLayout.isAllJumpsOnly(data, entry.acronym)
+		const allJumpsOnly = not beaten
+			and data ~= nil
+			and RingLayout.isAllJumpsOnly(data, entry.acronym)
 		bar.BackgroundColor3 = color
 
 		const stroke = bar:FindFirstChildOfClass("UIStroke")
@@ -193,9 +195,12 @@ function AreaProgress.apply(refs: Refs, areaId: string, data: PlayerData?): ()
 		-- Each strip a step further round the wheel, so the colours run along
 		-- the bar rather than flashing together.
 		trove:Add(Rainbow.run(function(color)
-			refs.fill.BackgroundColor3 = color
-			for index, status in statuses do
-				status.BackgroundColor3 = Rainbow.at(-index / #statuses)
+			if detailedShown then
+				for index, status in statuses do
+					status.BackgroundColor3 = Rainbow.at(-index / #statuses)
+				end
+			else
+				refs.fill.BackgroundColor3 = color
 			end
 		end))
 	end

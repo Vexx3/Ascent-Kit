@@ -122,19 +122,12 @@ const function follow(tower: Tower, sign: ObjectValue): ()
 	watch()
 end
 
-const function markCompleted(acronym: string, allJumps: boolean): ()
+const function markCompleted(acronym: string, state: State): ()
 	const tower = towers[acronym]
-	if tower == nil then
+	if tower == nil or tower.state == state or tower.state == "normal" then
 		return
 	end
-	if allJumps then
-		if tower.state == "normal" then
-			return
-		end
-		tower.state = "alljumps"
-	else
-		tower.state = "normal"
-	end
+	tower.state = state
 	for _, sign in tower.signs do
 		paintSign(tower, sign)
 	end
@@ -147,14 +140,14 @@ function TowerSigns.updateCompletedTowers(data: {
 	if data == nil then
 		return
 	end
-	if data.completedAjTowers ~= nil then
-		for _, acronym in data.completedAjTowers do
-			markCompleted(acronym, true)
-		end
-	end
 	if data.completedTowers ~= nil then
 		for _, acronym in data.completedTowers do
-			markCompleted(acronym, false)
+			markCompleted(acronym, "normal")
+		end
+	end
+	if data.completedAjTowers ~= nil then
+		for _, acronym in data.completedAjTowers do
+			markCompleted(acronym, "alljumps")
 		end
 	end
 end

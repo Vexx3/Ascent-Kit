@@ -167,7 +167,6 @@ const Schema = {
 		"showSpectatorCount",
 		"keyOverlay",
 		"winMessages",
-		"legitWinMessagesOnly",
 		"confirmActions",
 	},
 }
@@ -198,7 +197,7 @@ end
 function Schema.fpsCapSkips(values: { string }): { string }
 	const skips: { string } = {}
 	for _, option in Schema.fpsCaps do
-		if option ~= FPS_CAP_OFF and table.find(values, option) ~= nil then
+		if table.find(values, option) ~= nil then
 			table.insert(skips, option)
 		end
 	end

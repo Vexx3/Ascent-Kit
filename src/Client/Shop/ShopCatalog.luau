@@ -1,5 +1,6 @@
 const ConfigTypes = require("@Shared/ConfigTypes")
 const EconomyConfig = require("@Config/Economy")
+const EconomyFeatures = require("@Shared/Shop/EconomyFeatures")
 const Rarities = require("@Shared/Rarities")
 const ShopTypes = require("@Shared/Shop/ShopTypes")
 
@@ -35,9 +36,21 @@ const function sortEntries(entries: { Entry }): ()
 	end)
 end
 
-function ShopCatalog.getLocal(): { [string]: ShopItem }
+function ShopCatalog.getLocal(): ({ [string]: ShopItem }, boolean)
 	const items: { [string]: ShopItem } = {}
+	local hasTools = false
 	for itemId, item in ShopConfig.items do
+		if not Rarities.is(item.rarity) then
+			continue
+		end
+		if item.category == "Items" then
+			hasTools = true
+		elseif
+			(item.category ~= "Trails" and item.category ~= "Auras")
+			or not EconomyFeatures.cosmeticCategoryEnabled(item.category)
+		then
+			continue
+		end
 		items[itemId] = {
 			name = item.name,
 			description = item.description,
@@ -48,7 +61,7 @@ function ShopCatalog.getLocal(): { [string]: ShopItem }
 			featuredOnly = item.featuredOnly,
 		}
 	end
-	return items
+	return items, hasTools
 end
 
 function ShopCatalog.getEntries(items: { [string]: ShopItem }, category: Category?): { Entry }
@@ -71,16 +84,6 @@ function ShopCatalog.getFeaturedOnly(items: { [string]: ShopItem }, category: Ca
 	end
 	sortEntries(entries)
 	return entries
-end
-
-const function getFeaturedDuration(): number
-	return math.max(60, math.floor(ShopConfig.featured.refreshMinutes * 60))
-end
-
-function ShopCatalog.getLocalWindow(serverNow: number): (number, number, number)
-	const duration = getFeaturedDuration()
-	const startedAt = serverNow - (serverNow % duration)
-	return startedAt, startedAt + duration, startedAt
 end
 
 function ShopCatalog.formatCountdown(seconds: number): string

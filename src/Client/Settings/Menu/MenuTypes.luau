@@ -68,6 +68,7 @@ export type BindContext = {
 	findSettingParts: (root: Instance, frameName: string) -> (Frame?, TextLabel?),
 	register: (key: ApplyKey, setter: SettingApplier?) -> (),
 	ownConnection: (connection: RBXScriptConnection) -> (),
+	ownCleanup: (cleanup: () -> ()) -> (),
 }
 
 type CustomDef = {

@@ -1,4 +1,3 @@
-const RunService = game:GetService("RunService")
 const Workspace = game:GetService("Workspace")
 
 const Trove = require("@Packages/trove")
@@ -329,11 +328,8 @@ const function animateTrail(
 	}
 	nextBinding += 1
 	const binding = "AscentTrailPreview" .. tostring(nextBinding)
-	RunService:BindToRenderStep(binding, Enum.RenderPriority.Camera.Value + 1, function(delta)
+	trove:BindToRenderStep(binding, Enum.RenderPriority.Camera.Value + 1, function(delta)
 		step(ribbon, delta)
-	end)
-	trove:Add(function()
-		RunService:UnbindFromRenderStep(binding)
 	end)
 end
 

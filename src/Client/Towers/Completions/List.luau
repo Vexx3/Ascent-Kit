@@ -126,17 +126,21 @@ const function eloRank(userId: number): number?
 end
 
 const function updateProgressBar(
+	state: State,
 	bar: Frame,
 	completed: number,
 	total: number,
 	label: string?
-): Frame
+): ()
 	const progressText, ratio = Catalog.formatProgress(completed, total, label)
 	const fill = Instances.expectFrame(bar, "Fill")
 	fill.Size = UDim2.fromScale(ratio, 1)
-	fill:SetAttribute("Is100Percent", ratio >= 1)
+	if ratio >= 1 then
+		table.insert(state.rainbowFills, fill)
+	else
+		fill.BackgroundColor3 = DEFAULT_FILL_COLOR
+	end
 	Instances.expectLabel(bar, "ProgressLabel").Text = progressText
-	return fill
 end
 
 const function buildGroups(sortMode: SortMode, extended: boolean): { Group }
@@ -308,12 +312,12 @@ const function createTowerButton(state: State, entry: GroupEntry): (GuiButton, b
 
 	const completionList = if isRush then data.completedTowerRushes else data.completedTowers
 	const isCompleted = table.find(completionList, acronym) ~= nil
-	const isAjCompleted = not isRush and table.find(data.completedAjTowers, acronym) ~= nil
-	const hasAllJumpsWin = isAjCompleted or getTowerStats(state, acronym).allJumpsWins > 0
-
 	if isCompleted then
 		button.BackgroundColor3 = COMPLETED_COLOR
-	elseif hasAllJumpsWin then
+	elseif
+		(not isRush and table.find(data.completedAjTowers, acronym) ~= nil)
+		or getTowerStats(state, acronym).allJumpsWins > 0
+	then
 		button.BackgroundColor3 = AJ_COMPLETED_COLOR
 	end
 
@@ -365,10 +369,7 @@ const function renderGroup(
 		end
 	end
 
-	table.insert(
-		state.rainbowFills,
-		updateProgressBar(category.bar, counts.completed, counts.total, label)
-	)
+	updateProgressBar(state, category.bar, counts.completed, counts.total, label)
 	category.frame.Visible = true
 	category.frame.Parent = state.places
 	return counts
@@ -408,10 +409,7 @@ const function render(
 		hardestTower = counts.hardest
 	end
 
-	table.insert(
-		state.rainbowFills,
-		updateProgressBar(state.totalBar, completedCount, totalCount, nil)
-	)
+	updateProgressBar(state, state.totalBar, completedCount, totalCount, nil)
 	state.playerName.Text = Formatting.fill(MessagesConfig.completions.title, { Name = userName })
 	state.playerAvatar.Image = Formatting.headshot(userId, 150)
 	updateElo(state)
@@ -460,9 +458,7 @@ const function updateRainbow(state: State): ()
 	end
 
 	for _, fill in state.rainbowFills do
-		fill.BackgroundColor3 = if fill:GetAttribute("Is100Percent") == true
-			then rainbowColor
-			else DEFAULT_FILL_COLOR
+		fill.BackgroundColor3 = rainbowColor
 	end
 
 	if hover.Visible and hover:GetAttribute("isRush") == true then

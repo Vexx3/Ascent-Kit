@@ -31,7 +31,7 @@ const function refreshAsync(player: Player): ()
 		end
 
 		const ok, result = pcall(function()
-			return BadgeService:CheckUserBadgesAsync(player.UserId, batch)
+			return BadgeService:GetUserBadgesAsync(player.UserId, batch)
 		end)
 		if not ok then
 			LogService:Warn(
@@ -41,8 +41,8 @@ const function refreshAsync(player: Player): ()
 			allAnswered = false
 			continue
 		end
-		for _, badgeId in result :: { number } do
-			owned[badgeId] = true
+		for _, badge in result :: { { BadgeId: number } } do
+			owned[badge.BadgeId] = true
 		end
 	end
 

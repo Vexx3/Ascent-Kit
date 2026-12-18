@@ -3,6 +3,7 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 const UserInputService = game:GetService("UserInputService")
+const Workspace = game:GetService("Workspace")
 
 const BlinkClient = require("@SharedNetwork/BlinkClient")
 const ClientObjects = require("@Client/ClientObjects")
@@ -17,6 +18,7 @@ const Instances = require("@Shared/Instances")
 const LegacyObjects = require("@Client/ClientObjects/LegacyObjects")
 const LoadingScreen = require("@Client/Towers/Hud/LoadingScreen")
 const MessagesConfig = require("@Config/Messages")
+const PlayerAttributes = require("@Shared/PlayerAttributes")
 const PlayerCharacter = require("@Shared/Accounts/PlayerCharacter")
 const ProjectConfig = require("@Config/Project")
 const Screens = require("@Client/UI/Screens")
@@ -59,7 +61,8 @@ const trove = Trove.new()
 
 local towerLoadThread: thread? = nil
 local clientObjectCount = 0
-local characterTrove = trove:Add(Trove.new())
+local cachedObjects: Instance? = nil
+const characterTrove = Trove.new()
 local started = false
 local currentPhysicsScript: LocalScript? = nil
 local highFpsFixHint: GuiObject? = nil
@@ -161,8 +164,7 @@ const function updateHighFpsFixHint(): ()
 end
 
 const function bindCharacter(character: Model): ()
-	trove:Remove(characterTrove)
-	characterTrove = trove:Add(Trove.new())
+	characterTrove:Clean()
 
 	characterTrove:Add(task.spawn(function()
 		const candidate = character:FindFirstChild("PhysicsFixer")
@@ -222,8 +224,26 @@ function RunController.applySettings(settings: ConfigTypes.Settings): ()
 	setRestartButton(settings.keybinds.quickRestartController or "")
 end
 
-const function buildClientObjectsAsync(load: TowerLoad, delivery: InstanceDelivery.Descriptor): ()
+const function clearCachedObjects(): ()
+	if cachedObjects ~= nil then
+		cachedObjects:Destroy()
+		cachedObjects = nil
+	end
+end
+
+const function buildClientObjectsAsync(load: TowerLoad): ()
 	const acronym = load.acronym
+	if load.useCachedObjects and cachedObjects ~= nil then
+		const copy = cachedObjects:Clone()
+		InstanceDelivery.resume(copy)
+		ClientObjects.loadClientObjects(copy, false, acronym)
+		return
+	end
+
+	const delivery = load.clientObjects
+	if delivery == nil then
+		return
+	end
 	const inbox = InstanceDelivery.waitForInboxAsync(localPlayer, CLIENT_OBJECTS_TIMEOUT)
 	const folder = if inbox ~= nil
 		then InstanceDelivery.waitAsync(inbox, delivery, CLIENT_OBJECTS_TIMEOUT, function()
@@ -231,7 +251,7 @@ const function buildClientObjectsAsync(load: TowerLoad, delivery: InstanceDelive
 		end)
 		else nil
 	if folder == nil then
-		BlinkClient.CleanupClientObjects.Fire(load.loadId)
+		BlinkClient.CleanupClientObjects.Fire(load.loadId, false)
 		LogService:Warn(
 			"Tower load failed: the client objects for {tower} did not arrive in time.",
 			{ tower = acronym }
@@ -239,8 +259,12 @@ const function buildClientObjectsAsync(load: TowerLoad, delivery: InstanceDelive
 		return
 	end
 	clientObjectCount = delivery.descendants
+	clearCachedObjects()
+	if ProjectConfig.cacheClientObjects then
+		cachedObjects = folder:Clone()
+	end
 	const copy = folder:Clone()
-	BlinkClient.CleanupClientObjects.Fire(load.loadId)
+	BlinkClient.CleanupClientObjects.Fire(load.loadId, cachedObjects ~= nil)
 	InstanceDelivery.resume(copy)
 	ClientObjects.loadClientObjects(copy, false, acronym)
 end
@@ -322,13 +346,13 @@ const function loadTowerAsync(load: TowerLoad): ()
 	TowerVisibility.waitAsync()
 
 	const delivery = load.clientObjects
-	if load.reloadClientObjects and not load.purist and delivery ~= nil then
+	if load.reloadClientObjects and not load.purist then
 		LoadingScreen.presentAsync(
 			"Tower",
 			words.clientObjects or "Loading client objects",
-			delivery.descendants
+			if delivery ~= nil then delivery.descendants else clientObjectCount
 		)
-		buildClientObjectsAsync(load, delivery)
+		buildClientObjectsAsync(load)
 	end
 
 	if load.reloadClientObjects then
@@ -383,6 +407,9 @@ end
 
 const function beginTransition(load: TowerLoad?): ()
 	cancelTowerLoad()
+	if load == nil or load.acronym ~= towerState.currentTower then
+		clearCachedObjects()
+	end
 	timerHeld = load ~= nil
 	if load ~= nil then
 		-- Lobby changers cannot overwrite the destination tower's lighting.
@@ -413,20 +440,22 @@ const function step(deltaTime: number): ()
 	elseif timerHeld then
 		restartProgress = 0
 	elseif restartMode == "Hold" and restartKeyHeld and not restartDebounce then
-		towerTimer += deltaTime
 		restartProgress = math.min(restartProgress + deltaTime / restartDuration, 1)
 		if restartProgress >= 1 then
 			restartDebounce = true
 			BlinkClient.RequestRestart.Fire()
 		end
 	else
-		towerTimer += deltaTime
 		restartProgress = if restartMode == "Hold"
 			then math.max(restartProgress - deltaTime / restartDuration, 0)
 			else 0
 		if not restartKeyHeld then
 			restartDebounce = false
 		end
+	end
+
+	if state.currentTower ~= "" and not timerHeld then
+		towerTimer = PlayerAttributes.towerTimer(localPlayer, Workspace:GetServerTimeNow())
 	end
 
 	if state.currentTower == "" then
@@ -484,9 +513,6 @@ function RunController.startAsync(): ()
 		bindCharacter(localPlayer.Character)
 	end
 
-	trove:Add(BlinkClient.UpdateTowerTimer.On(function(serverTime)
-		towerTimer = serverTime
-	end) :: Trove.Trackable)
 	trove:Add(BlinkClient.UpdateTowerRush.On(updateRush) :: Trove.Trackable)
 	trove:Add(BlinkClient.LoadTower.On(beginTransition) :: Trove.Trackable)
 	trove:Add(BlinkClient.UnloadTower.On(beginTransition) :: Trove.Trackable)
@@ -527,7 +553,9 @@ function RunController.destroy(): ()
 	end
 	started = false
 	cancelTowerLoad()
+	clearCachedObjects()
 	trove:Clean()
+	characterTrove:Clean()
 	unloadTowerAsync()
 	if highFpsFixHint ~= nil then
 		highFpsFixHint.Visible = false

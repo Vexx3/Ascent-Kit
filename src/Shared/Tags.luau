@@ -1,6 +1,6 @@
 type Authored = "Boost" | "Heal" | "NoBoosts" | "OnlyInStudio" | "HideUI" | "FitText"
 
-type Derived = "PracticeTool" | "OBJ_POINTER" | "AscentLayoutEdit"
+type Derived = "AscentWinpad" | "PracticeTool" | "OBJ_POINTER" | "AscentLayoutEdit"
 
 type Style =
 	"Selected"
@@ -47,6 +47,7 @@ const Tags = {
 	hideUI = "HideUI" :: Authored,
 	fitText = "FitText" :: Authored,
 
+	winpad = "AscentWinpad" :: Derived,
 	practiceTool = "PracticeTool" :: Derived,
 	objectPointer = "OBJ_POINTER" :: Derived,
 	layoutEdit = "AscentLayoutEdit" :: Derived,

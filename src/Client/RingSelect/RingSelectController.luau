@@ -92,6 +92,14 @@ const function currentArea(): Area?
 	return if row ~= nil then RingLayout.selected(row.card, onSub) else nil
 end
 
+const function updateTotal(screen: Refs): ()
+	const beaten, total = RingLayout.totalProgress(playerData)
+	screen.totalBeaten.Text = Formatting.fill(
+		MessagesConfig.ringSelect.totalBeaten,
+		{ Beaten = tostring(beaten), Total = tostring(total) }
+	)
+end
+
 const function refresh(immediate: boolean?): ()
 	const screen = refs
 	if screen == nil then
@@ -111,12 +119,6 @@ const function refresh(immediate: boolean?): ()
 			return playerData ~= nil and AreaLocks.reason(playerData, world, shown) ~= nil
 		end)
 	end
-
-	const beaten, total = RingLayout.totalProgress(playerData)
-	screen.totalBeaten.Text = Formatting.fill(
-		MessagesConfig.ringSelect.totalBeaten,
-		{ Beaten = tostring(beaten), Total = tostring(total) }
-	)
 
 	if world == nil or area == nil then
 		AreaProgress.apply(screen.progress, "", playerData)
@@ -295,21 +297,26 @@ end
 
 const function applyPlayerData(data: PlayerData): ()
 	playerData = data
+	if const screen = refs then
+		updateTotal(screen)
+	end
 	refresh()
 end
 
 const function loadAsync(): ()
 	const Data = AccountData.Client
 	if Data.WaitForData(PLAYER_DATA_WAIT_TIMEOUT) then
-		Data.settings.ringSelectDetailedProgress.Observe(function(detailed)
+		trove:Add(Data.settings.ringSelectDetailedProgress.Observe(function(detailed)
 			RingSettings.applySaved(detailed == true)
-		end)
-		Data.settings.musicVolume.Observe(RingSettings.applySavedVolume)
-		Data.settings.uiScale.Observe(Theme.setScale)
-		Data.settings.reduceMotion.Observe(Theme.setReducedMotion)
-		ProfileWatch.group(Data, COMPLETION_ROOTS, function()
+		end) :: Trove.Trackable)
+		trove:Add(
+			Data.settings.musicVolume.Observe(RingSettings.applySavedVolume) :: Trove.Trackable
+		)
+		trove:Add(Data.settings.uiScale.Observe(Theme.setScale) :: Trove.Trackable)
+		trove:Add(Data.settings.reduceMotion.Observe(Theme.setReducedMotion) :: Trove.Trackable)
+		trove:Add(ProfileWatch.group(Data, COMPLETION_ROOTS, function()
 			applyPlayerData((Data.Get() :: unknown) :: PlayerData)
-		end)
+		end) :: Trove.Trackable)
 	else
 		LogService:Warn("Ring Select: player data never arrived, so every ring reads as locked.")
 	end
@@ -447,10 +454,11 @@ function RingSelectController.startAsync(): ()
 	RingTransition.start(screen.gui)
 	RingCamera.start()
 	RingLighting.start()
+	updateTotal(screen)
 	rebuildWorld(true)
 
 	RingLoading.show(screen.gui)
-	task.spawn(loadAsync)
+	trove:Add(task.defer(loadAsync))
 end
 
 function RingSelectController.destroy(): ()

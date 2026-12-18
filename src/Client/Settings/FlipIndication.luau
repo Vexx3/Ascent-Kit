@@ -34,6 +34,7 @@ local flipPart: BasePart? = nil
 local destination: BasePart? = nil
 local nextScan = 0
 local started = false
+local renderConnection: RBXScriptConnection? = nil
 
 const FlipIndication = {}
 
@@ -87,7 +88,7 @@ const function build(character: Model): Ghost
 end
 
 const function hide(): ()
-	if ghost ~= nil then
+	if ghost ~= nil and ghost.model.Parent ~= nil then
 		ghost.model.Parent = nil
 	end
 end
@@ -99,6 +100,7 @@ const function forget(): ()
 	end
 	flipPart = nil
 	destination = nil
+	nextScan = 0
 end
 
 const function findFlip(torso: BasePart): (BasePart?, BasePart?)
@@ -146,8 +148,7 @@ const function step(): ()
 	const torso = if character ~= nil then character:FindFirstChild("Torso") else nil
 	const humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
 	if
-		not enabled
-		or character == nil
+		character == nil
 		or torso == nil
 		or not torso:IsA("BasePart")
 		or humanoid == nil
@@ -188,13 +189,22 @@ const function step(): ()
 	for source, copy in current.parts do
 		copy.CFrame = landing * fromTorso * source.CFrame
 	end
-	current.model.Parent = Workspace.CurrentCamera
+	if current.model.Parent ~= Workspace.CurrentCamera then
+		current.model.Parent = Workspace.CurrentCamera
+	end
 end
 
 function FlipIndication.setEnabled(value: boolean): ()
 	enabled = value
-	if not value then
-		hide()
+	if not started then
+		return
+	end
+	if value and renderConnection == nil then
+		renderConnection = RunService.PreRender:Connect(step)
+	elseif not value and renderConnection ~= nil then
+		renderConnection:Disconnect()
+		renderConnection = nil
+		forget()
 	end
 end
 
@@ -204,7 +214,7 @@ function FlipIndication.start(): ()
 	end
 	started = true
 	localPlayer.CharacterRemoving:Connect(forget)
-	RunService.PreRender:Connect(step)
+	FlipIndication.setEnabled(enabled)
 end
 
 return FlipIndication

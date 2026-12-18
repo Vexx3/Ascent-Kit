@@ -63,13 +63,13 @@ const function ownedBadgesAsync(
 		end
 
 		const ok, result = pcall(function()
-			return BadgeService:CheckUserBadgesAsync(userId, batch)
+			return BadgeService:GetUserBadgesAsync(userId, batch)
 		end)
 		if not ok then
 			return nil, tostring(result)
 		end
-		for _, badgeId in result :: { number } do
-			owned[badgeId] = true
+		for _, badge in result :: { { BadgeId: number } } do
+			owned[badge.BadgeId] = true
 		end
 	end
 

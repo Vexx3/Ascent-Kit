@@ -1,4 +1,3 @@
-const AccountTypes = require("@Shared/Accounts/AccountTypes")
 const BlinkClient = require("@SharedNetwork/BlinkClient")
 const ConfigTypes = require("@Shared/ConfigTypes")
 const CosmeticTypes = require("@Shared/Cosmetics/CosmeticTypes")
@@ -17,7 +16,6 @@ const WarnOnce = require("@Client/UI/WarnOnce")
 type CosmeticCategory = ConfigTypes.CosmeticCategory
 type ClientCosmetic = CosmeticTypes.PublicCosmetic
 type CosmeticsState = CosmeticTypes.State
-type PlayerData = AccountTypes.PlayerData
 
 const CosmeticsMenu = {}
 
@@ -39,7 +37,7 @@ local activeCategory: CosmeticCategory = if EconomyFeatures.cosmeticCategoryEnab
 	else "Auras"
 local searchQuery = ""
 const setupTrove = Trove.new()
-local refreshQueued = false
+local equipped: CosmeticTypes.EquippedCosmetics = {}
 local render: () -> ()
 local applyState: (CosmeticsState) -> ()
 
@@ -178,14 +176,18 @@ const function setName(button: GuiObject, cosmetic: ClientCosmetic): ()
 	end
 end
 
+const function isEquipped(cosmetic: ClientCosmetic): boolean
+	return (if cosmetic.category == "Trails" then equipped.Trail else equipped.Aura) == cosmetic.id
+end
+
 const function setOwnershipVisual(button: GuiObject, cosmetic: ClientCosmetic): ()
-	Instances.setTag(button, Tags.equipped, cosmetic.equipped)
+	Instances.setTag(button, Tags.equipped, isEquipped(cosmetic))
 	Instances.setTag(button, Tags.locked, not cosmetic.unlocked)
 
 	const status = button:FindFirstChild("OwnershipStatus")
 	if status ~= nil and status:IsA("TextLabel") then
 		const messages = MessagesConfig.cosmetics
-		status.Text = if cosmetic.equipped
+		status.Text = if isEquipped(cosmetic)
 			then messages.statusEquipped or "Equipped"
 			elseif cosmetic.unlocked then messages.statusOwned or "Owned"
 			else ""
@@ -217,7 +219,7 @@ const function requestEquip(cosmetic: ClientCosmetic): ()
 	render()
 
 	task.spawn(function()
-		const requestedId = if cosmetic.equipped then "" else cosmetic.id
+		const requestedId = if isEquipped(cosmetic) then "" else cosmetic.id
 		const ok, result = pcall(function()
 			return BlinkClient.SetEquippedCosmetic.Invoke(cosmetic.category, requestedId)
 		end)
@@ -225,9 +227,6 @@ const function requestEquip(cosmetic: ClientCosmetic): ()
 		pendingEquip[cosmetic.category] = nil
 
 		if ok then
-			if result.state ~= nil then
-				applyState(result.state)
-			end
 			if result.success == false and result.message ~= "" then
 				Notification.showError(result.message)
 			end
@@ -331,18 +330,6 @@ const function requestState(): ()
 	end)
 end
 
-const function queueStateRefresh(): ()
-	if refreshQueued then
-		return
-	end
-
-	refreshQueued = true
-	task.defer(function()
-		refreshQueued = false
-		requestState()
-	end)
-end
-
 render = function()
 	if menu == nil then
 		return
@@ -364,7 +351,17 @@ applyState = function(state: CosmeticsState)
 end
 
 function CosmeticsMenu.applyPlayerData(): ()
-	queueStateRefresh()
+	if menu ~= nil then
+		requestState()
+	end
+end
+
+function CosmeticsMenu.applyEquipped(value: CosmeticTypes.EquippedCosmetics): ()
+	if equipped.Trail == value.Trail and equipped.Aura == value.Aura then
+		return
+	end
+	equipped = table.clone(value)
+	render()
 end
 
 function CosmeticsMenu.setup(cosmeticsMenu: GuiObject?): ()
@@ -415,10 +412,7 @@ function CosmeticsMenu.setup(cosmeticsMenu: GuiObject?): ()
 		warnOnce("missing-tab-holder", "CosmeticsMenu can include a Frame named ButtonTabHolder.")
 	end
 
-	setupTrove:Add(BlinkClient.CosmeticsStateUpdate.On(applyState) :: Trove.Trackable)
-
 	render()
-	requestState()
 end
 
 function CosmeticsMenu.destroy(): ()
@@ -430,7 +424,6 @@ function CosmeticsMenu.destroy(): ()
 
 	menu = nil
 	searchQuery = ""
-	refreshQueued = false
 	table.clear(pendingEquip)
 end
 

@@ -629,6 +629,7 @@ const function setupControls(context: MenuTypes.BindContext): ()
 	const hover = Instances.findLabel(context.settingsMenu, "ControlsHover", true)
 	const tooltip = if hover ~= nil then Tooltip.new(hover) else nil
 	if tooltip ~= nil then
+		context.ownCleanup(tooltip.destroy)
 		context.ownConnection(
 			context.settingsMenu:GetPropertyChangedSignal("Visible"):Connect(tooltip.hide)
 		)
@@ -711,7 +712,9 @@ const function setupLayoutButtons(context: MenuTypes.BindContext): ()
 
 		const button = settingFrame:FindFirstChild("Button")
 		if button ~= nil and button:IsA("TextButton") then
-			context.ownConnection(button.MouseButton1Click:Connect(row.run))
+			context.ownConnection(button.Activated:Connect(function()
+				row.run()
+			end))
 		end
 	end
 end

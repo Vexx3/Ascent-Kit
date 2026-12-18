@@ -53,6 +53,7 @@ const READY_TIMEOUT = 30
 
 const towers: { [string]: TowerInfo? } = {}
 const towerBoxes: { [string]: { low: Vector3, high: Vector3 }? } = {}
+const cachedTower: { [Player]: string? } = {}
 const pendingStarts: { [Player]: PendingStart? } = {}
 local clientObjectParts = 0
 local clientObjectInstances = 0
@@ -89,7 +90,7 @@ const function startRun(player: Player, loadId: number): ()
 			root.Anchored = false
 		end
 	end
-	BlinkServer.UpdateTowerTimer.Fire(player, session.towerTimer)
+	PlayerState.syncTimer(session)
 
 	const pending = pendingStarts[player]
 	if pending ~= nil and pending.loadId == loadId then
@@ -161,6 +162,9 @@ const function loadSessionTowerAsync(
 
 	const sameTower = session.currentTower == towerName
 	const reloadClientObjects = not keepClientObjects or not sameTower
+	if not sameTower then
+		cachedTower[player] = nil
+	end
 
 	const clearsCheckpoints = resetTimer or not sameTower or newAttempt
 	if clearsCheckpoints then
@@ -198,7 +202,10 @@ const function loadSessionTowerAsync(
 
 	const newCharacter = player.Character
 	holdCharacter(player)
-	const delivery = if reloadClientObjects then sendClientObjects(player, tower) else nil
+	const useCache = reloadClientObjects and cachedTower[player] == towerName
+	const delivery = if reloadClientObjects and not useCache
+		then sendClientObjects(player, tower)
+		else nil
 
 	BlinkServer.LoadTower.Fire(player, {
 		acronym = towerName,
@@ -208,6 +215,7 @@ const function loadSessionTowerAsync(
 		loadId = loadId,
 		reuseCharacter = reuseCharacter,
 		reloadClientObjects = reloadClientObjects,
+		useCachedObjects = useCache,
 		spawnCFrame = PlayerCharacter.spawnCFrame(tower.spawnLocation),
 		clientObjects = delivery,
 	})
@@ -234,27 +242,22 @@ end
 const function towerCorners(towerFolder: Instance): (Vector3?, Vector3?)
 	local low: Vector3? = nil
 	local high: Vector3? = nil
-	for _, descendant in towerFolder:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			const half = descendant.Size / 2
-			const partLow = descendant.Position - half
-			const partHigh = descendant.Position + half
-			low = if low ~= nil then low:Min(partLow) else partLow
-			high = if high ~= nil then high:Max(partHigh) else partHigh
-		end
+	for _, descendant in towerFolder:QueryDescendants("BasePart") do
+		const part = descendant :: BasePart
+		const half = part.Size / 2
+		const partLow = part.Position - half
+		const partHigh = part.Position + half
+		low = if low ~= nil then low:Min(partLow) else partLow
+		high = if high ~= nil then high:Max(partHigh) else partHigh
 	end
 	return low, high
 end
 
-const function warnStrayCheckpoints(
-	acronym: string,
-	towerFolder: Instance,
-	checkpoints: { BasePart }
-): ()
+const function warnStrayCheckpoints(acronym: string, checkpoints: { BasePart }): ()
 	if #checkpoints == 0 then
 		return
 	end
-	const low, high = towerCorners(towerFolder)
+	const low, high = TowerRegistry.box(acronym)
 	if low == nil or high == nil then
 		return
 	end
@@ -284,29 +287,32 @@ const function findSpawn(acronym: string, towerFolder: Instance): BasePart?
 	return spawnLocation
 end
 
-const function readCheckpoints(acronym: string, towerFolder: Instance): { BasePart }?
-	const folder: Instance? = TOWER_CHECKPOINTS:FindFirstChild(acronym)
+const function readCheckpoints(acronym: string): { BasePart }?
+	const folder = TOWER_CHECKPOINTS:FindFirstChild(acronym)
+	const children = if folder ~= nil then folder:GetChildren() else {}
 	const checkpoints: { BasePart } = {}
-	if folder ~= nil then
-		for index in folder:GetChildren() do
-			const checkpointIndex = tostring(index)
-			const checkpoint: Instance? = folder:FindFirstChild(checkpointIndex)
-			if checkpoint == nil then
-				warn(
-					`Skipping {acronym}: its checkpoints have no {checkpointIndex}. They must be `
-						.. "numbered 1, 2, 3 with no gaps and nothing else in the folder."
-				)
-				return nil
-			end
-			if not checkpoint:IsA("BasePart") then
-				warn(`Skipping {acronym}: checkpoint {checkpointIndex} is not a part.`)
-				return nil
-			end
-
-			table.insert(checkpoints, checkpoint)
+	for _, checkpoint in children do
+		const index = tonumber(checkpoint.Name)
+		if
+			index == nil
+			or index < 1
+			or index > #children
+			or index % 1 ~= 0
+			or tostring(index) ~= checkpoint.Name
+			or checkpoints[index] ~= nil
+		then
+			warn(
+				`Skipping {acronym}: invalid or duplicate checkpoint "{checkpoint.Name}". `
+					.. "Number the parts 1, 2, 3 with no gaps."
+			)
+			return nil
 		end
+		if not checkpoint:IsA("BasePart") then
+			warn(`Skipping {acronym}: checkpoint {index} is not a part.`)
+			return nil
+		end
+		checkpoints[index] = checkpoint
 	end
-	warnStrayCheckpoints(acronym, towerFolder, checkpoints)
 	if #checkpoints == 0 and ProjectConfig.checkpointsMissingWarning then
 		warn(
 			`{acronym} has no checkpoints, so nothing stops a player skipping straight to the `
@@ -326,15 +332,6 @@ const function readTower(
 ): TowerInfo
 	const acronym = towerFolder.Name
 	const entry = Difficulty.getTower(acronym)
-	const towerName = if entry ~= nil then entry.name else acronym
-	const towerDifficulty = if entry ~= nil then Difficulty.getName(entry.difficulty) else "default"
-	const towerBadgeId = if entry ~= nil then entry.badgeId or 0 else 0
-
-	const towerAjBadgeId = (if entry ~= nil then entry.ajBadgeId else nil) or 0
-	const towerMinimumTime = (if entry ~= nil then entry.minimumTime else nil) or 0
-	const towerPoints = if entry ~= nil then entry.towerPoints or 1 else 1
-	const allJumpsPoints = if entry ~= nil then entry.allJumpsPoints else nil
-
 	local noBoosts = towerFolder:HasTag(Tags.noBoosts)
 	if entry ~= nil and entry.noBoosts ~= nil then
 		noBoosts = entry.noBoosts
@@ -346,12 +343,12 @@ const function readTower(
 	end
 
 	return {
-		name = towerName,
-		difficulty = towerDifficulty,
-		badgeId = towerBadgeId,
-		ajBadgeId = towerAjBadgeId,
-		towerPoints = towerPoints,
-		allJumpsPoints = allJumpsPoints,
+		name = if entry ~= nil then entry.name else acronym,
+		difficulty = if entry ~= nil then Difficulty.getName(entry.difficulty) else "default",
+		badgeId = if entry ~= nil then entry.badgeId or 0 else 0,
+		ajBadgeId = if entry ~= nil then entry.ajBadgeId or 0 else 0,
+		towerPoints = if entry ~= nil then entry.towerPoints or 1 else 1,
+		allJumpsPoints = if entry ~= nil then entry.allJumpsPoints else nil,
 		noBoosts = noBoosts,
 
 		folder = towerFolder,
@@ -360,7 +357,7 @@ const function readTower(
 
 		endings = {},
 
-		minimumTime = towerMinimumTime,
+		minimumTime = if entry ~= nil then entry.minimumTime or 0 else 0,
 		checkpoints = checkpoints,
 		checkpointCount = #checkpoints,
 	}
@@ -444,7 +441,7 @@ const function initTower(towerFolder: Instance): ()
 	if spawnLocation == nil then
 		return
 	end
-	const checkpoints = readCheckpoints(acronym, towerFolder)
+	const checkpoints = readCheckpoints(acronym)
 	if checkpoints == nil then
 		return
 	end
@@ -459,6 +456,7 @@ const function initTower(towerFolder: Instance): ()
 	warnIncomplete(acronym, tower)
 
 	towers[acronym] = tower
+	warnStrayCheckpoints(acronym, checkpoints)
 end
 
 function TowerRegistry.start(): ()
@@ -468,6 +466,7 @@ function TowerRegistry.start(): ()
 	started = true
 
 	Players.PlayerRemoving:Connect(function(player)
+		cachedTower[player] = nil
 		pendingStarts[player] = nil
 	end)
 	BlinkServer.ReadyTower.On(function(player, loadId)
@@ -483,12 +482,15 @@ function TowerRegistry.start(): ()
 		startRun(player, loadId)
 	end)
 
-	BlinkServer.CleanupClientObjects.On(function(player, loadId)
+	BlinkServer.CleanupClientObjects.On(function(player, loadId, cached)
 		const session = SessionStore.get(player)
 		if session == nil or session.currentTower == "" or session.loadId ~= loadId then
 			return
 		end
 
+		cachedTower[player] = if cached and ProjectConfig.cacheClientObjects
+			then session.currentTower
+			else nil
 		const inbox = InstanceDelivery.inbox(player)
 		const folder = if inbox ~= nil then inbox:FindFirstChild(CLIENT_OBJECTS_NAME) else nil
 		if folder ~= nil then
@@ -507,10 +509,12 @@ function TowerRegistry.start(): ()
 	end
 end
 
+--- Returns nil for an acronym that isn't loaded in this Area.
 function TowerRegistry.get(acronym: string): TowerInfo?
 	return towers[acronym]
 end
 
+--- Returns the low and high corners of the tower's bounds, or two nil values if unavailable.
 function TowerRegistry.box(acronym: string): (Vector3?, Vector3?)
 	const tower = towers[acronym]
 	if tower == nil then
@@ -528,6 +532,7 @@ function TowerRegistry.box(acronym: string): (Vector3?, Vector3?)
 	return low, high
 end
 
+--- Tests checkpoint placement against the tower bounds. A known tower without bounds passes this check.
 function TowerRegistry.isWithinReach(acronym: string, position: Vector3): boolean
 	if towers[acronym] == nil then
 		return false
@@ -539,12 +544,14 @@ function TowerRegistry.isWithinReach(acronym: string, position: Vector3): boolea
 	return (position - position:Max(low):Min(high)).Magnitude <= CHECKPOINT_REACH
 end
 
+--- Visits every loaded tower in this place, in no guaranteed order.
 function TowerRegistry.forEach(callback: (string, TowerInfo) -> ()): ()
 	for acronym, tower in towers do
 		callback(acronym, tower)
 	end
 end
 
+--- Load a tower by acronym after checking that the player has unlocked its Area.
 function TowerRegistry.loadForPlayerAsync(
 	player: Player,
 	towerName: string,
@@ -558,6 +565,7 @@ function TowerRegistry.loadForPlayerAsync(
 	return loadSessionTowerAsync(session, towerName, request or {})
 end
 
+--- Rebuilds the current tower's client objects without starting another attempt or resetting the timer.
 function TowerRegistry.resetClientObjectsAsync(player: Player): boolean
 	const session = SessionStore.get(player)
 	if session == nil or session.currentTower == "" then

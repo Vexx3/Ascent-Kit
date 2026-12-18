@@ -8,6 +8,14 @@ const CheckpointLimits = Support.load("src/Shared/Towers/CheckpointLimits.luau",
 
 const function noop(): () end
 
+const function event(signal: typeof(Support.signal()))
+	return {
+		On = function(callback: Support.Loaded)
+			return signal:Connect(callback).Disconnect
+		end,
+	}
+end
+
 const function fixture()
 	const world = Support.service("Workspace")
 	world.CurrentCamera = Instance.new("Camera")
@@ -84,18 +92,10 @@ const function fixture()
 				handlers.remove(player)
 			end,
 		},
-		AllJumpsRestoreState = { On = noop },
-		SavedRunRestore = {
-			On = function(callback: Support.Loaded)
-				return restore:Connect(callback)
-			end,
-		},
-		UnloadTower = { On = noop },
-		LoadTower = {
-			On = function(callback: Support.Loaded)
-				return load:Connect(callback)
-			end,
-		},
+		AllJumpsRestoreState = event(Support.signal()),
+		SavedRunRestore = event(restore),
+		UnloadTower = event(Support.signal()),
+		LoadTower = event(load),
 	}
 	dependencies["@Client/Towers/AllJumps/CheckpointAnimations"] = { capture = noop, stop = noop }
 	dependencies["@Shared/Accounts/PlayerCharacter"] = { detach = noop }
@@ -140,18 +140,18 @@ const function fixture()
 			material = Support.engine.Enum.Material.Plastic,
 		},
 	}
-	local pending: Support.Loaded
+	local pending: thread
+	const function spawn(callback: () -> ()): thread
+		pending = coroutine.create(callback)
+		return pending
+	end
 	const client = Support.loadSource(source, "AllJumpsController", dependencies, {
 		GuiService = {},
 		Players = { LocalPlayer = player },
 		RunService = {},
 		UserInputService = { GetFocusedTextBox = noop },
 		Workspace = world,
-	}, { task = {
-		spawn = function(callback: Support.Loaded)
-			pending = callback
-		end,
-	} })
+	}, { task = { spawn = spawn } })
 	client.start()
 	load:Fire({ acronym = "Test", clearsCheckpoints = true, loadId = 2 })
 	runStarted:Fire()
@@ -168,7 +168,8 @@ const function fixture()
 		end,
 		client = client,
 		finishTeleport = function()
-			pending()
+			const success, message = coroutine.resume(pending)
+			assert(success, tostring(message))
 		end,
 		root = root,
 		restore = restore,

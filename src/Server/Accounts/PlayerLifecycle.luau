@@ -154,6 +154,16 @@ const function onPlayerRequestReset(player: Player): ()
 	const character = player.Character
 	const humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
 	if humanoid ~= nil and humanoid.Health > 0 then
+		-- A deliberate Roblox reset should not be intercepted as checkpoint damage.
+		if
+			session ~= nil
+			and usesCheckpointMode(session.mode)
+			and session.currentTower ~= ""
+			and restartsOnDeath(player)
+		then
+			PlayerLifecycle.restartTowerAsync(player, true, "died")
+			return
+		end
 		humanoid.Health = 0
 	end
 end
@@ -301,19 +311,22 @@ const function setupHealthMonitoring(
 		if session == nil or humanoid.Health > 0 then
 			return
 		end
-		const restarts = session.currentTower ~= "" and restartsOnDeath(player)
-		if not restarts and not usesCheckpointMode(session.mode) then
+		const checkpointMode = usesCheckpointMode(session.mode)
+		const dead = characterDied or humanoid:GetState() == Enum.HumanoidStateType.Dead
+		-- Zero health can still be recovered without losing the character.
+		const restarts = (not checkpointMode or dead)
+			and session.currentTower ~= ""
+			and restartsOnDeath(player)
+		if not restarts and not checkpointMode then
 			return
 		end
 
 		handlingDeath = true
-		if session.currentTower ~= "" then
-			const pending = if restarts then pendingRestartDeaths else pendingCheckpointDeaths
-			pending[player] = session.currentTower
-		end
-
-		-- A reset humanoid cannot be revived, so latch until respawn.
-		if characterDied or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+		if dead then
+			if session.currentTower ~= "" then
+				const pending = if restarts then pendingRestartDeaths else pendingCheckpointDeaths
+				pending[player] = session.currentTower
+			end
 			return
 		end
 
@@ -321,14 +334,13 @@ const function setupHealthMonitoring(
 		humanoid.Health = humanoid.MaxHealth
 
 		if restarts then
-			pendingRestartDeaths[player] = nil
 			task.spawn(function()
 				PlayerLifecycle.restartTowerAsync(player, true, "died")
 			end)
 		else
 			const tower = TowerRegistry.get(session.currentTower)
-			if tower ~= nil and AllJumps.teleportToCheckpoint(session, tower, true) then
-				pendingCheckpointDeaths[player] = nil
+			if tower ~= nil then
+				AllJumps.teleportToCheckpoint(session, tower, true)
 			end
 		end
 
@@ -351,12 +363,12 @@ const function setupHealthMonitoring(
 	characterTrove:Add(humanoid.Died:Connect(function()
 		characterDied = true
 		const session = SessionStore.get(player)
-		if handlingDeath or session == nil or session.currentTower == "" then
+		if session == nil or session.currentTower == "" or humanoid.Parent ~= player.Character then
 			return
 		end
 		if restartsOnDeath(player) then
 			pendingRestartDeaths[player] = session.currentTower
-		elseif session.mode == "AllJumps" then
+		elseif usesCheckpointMode(session.mode) then
 			pendingCheckpointDeaths[player] = session.currentTower
 		end
 	end))
@@ -500,14 +512,11 @@ const function addPlayer(player: Player): ()
 	initializePlayer(player)
 
 	const playerTrove = Trove.new()
-	playerCleanups[player] = function()
-		playerTrove:Destroy()
-	end
+	playerCleanups[player] = playerTrove:WrapClean()
 
-	local characterTrove = playerTrove:Add(Trove.new())
+	const characterTrove = playerTrove:Extend()
 	const function addCharacter(character: Model): ()
-		playerTrove:Remove(characterTrove)
-		characterTrove = playerTrove:Add(Trove.new())
+		characterTrove:Clean()
 		task.defer(onCharacterAdded, player, character, characterTrove)
 	end
 
@@ -568,10 +577,7 @@ function PlayerLifecycle.onLeave(write: (Player, TowerTypes.PlayerInfo) -> ()): 
 	table.insert(leaveWriters, write)
 end
 
---[=[
-	A player's current run, for a game's own scripts to read and never write:
-	the guide's API page promises it. The kit itself reads SessionStore.
-]=]
+--- Returns the live session, or nil if absent. Treat it as read-only in your scripts.
 function PlayerLifecycle.getSession(player: Player): TowerTypes.PlayerInfo?
 	return SessionStore.get(player)
 end

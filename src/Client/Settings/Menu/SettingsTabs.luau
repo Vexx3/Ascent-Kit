@@ -16,6 +16,7 @@ const Pages = require("@Client/Settings/Menu/Pages")
 const SettingSlider = require("@Client/UI/Components/SettingSlider")
 const SettingsController = require("@Client/Settings/Menu/SettingsController")
 const SettingsEffects = require("@Client/Settings/Menu/SettingsEffects")
+const SettingsSearch = require("@Client/Settings/Menu/SettingsSearch")
 const Toggle = require("@Client/UI/Components/Toggle")
 const Trove = require("@Packages/trove")
 const Visual = require("@Client/Settings/Menu/Visual")
@@ -25,13 +26,6 @@ type SettingKey = ConfigTypes.SettingKey
 type Settings = ConfigTypes.Settings
 
 const CATEGORIES = { Gameplay, Visual, Audio, Controls, Chat, Pages }
-
-const settingsDefinitions: { MenuTypes.SettingDef } = {}
-for _, category in CATEGORIES do
-	for _, def in category do
-		table.insert(settingsDefinitions, def)
-	end
-end
 
 const TABS = {
 	{ button = "GameplayButton", frame = "GameplayFrame" },
@@ -188,14 +182,10 @@ const function dispatchToggle(def: MenuTypes.ToggleDef, menus: Instance): ()
 
 	if key ~= nil then
 		register(key, function(rawValue: unknown)
-			if setter == nil then
+			if setter == nil or type(rawValue) ~= "boolean" then
 				return
 			end
-			if type(rawValue) ~= "boolean" then
-				return
-			end
-			const boolValue = rawValue
-			const visualValue = if invert then not boolValue else boolValue
+			const visualValue = if invert then not rawValue else rawValue
 			setter(visualValue)
 			if onChanged ~= nil then
 				onChanged(visualValue)
@@ -307,6 +297,7 @@ function SettingsTabs.setup(settingsMenu: Frame): ()
 
 	local firstButton: GuiButton? = nil
 	local firstFrame: GuiObject? = nil
+	const searchTabs: { SettingsSearch.Tab } = {}
 
 	for _, entry in TABS do
 		const button = tabs:FindFirstChild(entry.button)
@@ -323,6 +314,9 @@ function SettingsTabs.setup(settingsMenu: Frame): ()
 		if firstButton == nil then
 			firstButton = button
 			firstFrame = tabFrame
+		end
+		if tabFrame:IsA("ScrollingFrame") then
+			table.insert(searchTabs, { button = button, frame = tabFrame })
 		end
 
 		trove:Add(button.Activated:Connect(function()
@@ -348,17 +342,20 @@ function SettingsTabs.setup(settingsMenu: Frame): ()
 		findSettingParts = findSettingParts,
 		register = register,
 		ownConnection = ownConnection,
+		ownCleanup = ownCleanup,
 	}
 
-	for _, def in settingsDefinitions do
-		if def.type == "toggle" then
-			dispatchToggle(def, menus)
-		elseif def.type == "choice" then
-			dispatchChoice(def, menus)
-		elseif def.type == "slider" then
-			dispatchSlider(def, menus)
-		elseif def.type == "custom" then
-			def.setup(context)
+	for _, category in CATEGORIES do
+		for _, def in category do
+			if def.type == "toggle" then
+				dispatchToggle(def, menus)
+			elseif def.type == "choice" then
+				dispatchChoice(def, menus)
+			elseif def.type == "slider" then
+				dispatchSlider(def, menus)
+			else
+				def.setup(context)
+			end
 		end
 	end
 
@@ -369,6 +366,7 @@ function SettingsTabs.setup(settingsMenu: Frame): ()
 			bindGroups(tabFrame)
 		end
 	end
+	SettingsSearch.setup(settingsMenu, searchTabs, trove)
 end
 
 function SettingsTabs.destroy(): ()

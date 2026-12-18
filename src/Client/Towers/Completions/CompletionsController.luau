@@ -299,23 +299,24 @@ function CompletionsController.setup(menuFrame: Frame): ()
 		scrim.Visible = false
 	end))
 
-	trove:Add(RunService.Heartbeat:Connect(function()
-		if visible then
-			activeRenderer.updateRainbow()
-			activeRenderer.updateCooldown()
-		end
-	end))
+	const animations = trove:Extend()
 	updateSortVisuals()
 	needsRender = true
 	MenuUI.observeVisibility(trove, menuFrame, function(shown)
 		visible = shown
-		if shown then
-			if needsRender then
-				refresh()
-			else
-				activeRenderer.updateElo()
-			end
+		animations:Clean()
+		if not shown then
+			return
 		end
+		if needsRender then
+			refresh()
+		else
+			activeRenderer.updateElo()
+		end
+		animations:Add(RunService.Heartbeat:Connect(function()
+			activeRenderer.updateRainbow()
+			activeRenderer.updateCooldown()
+		end))
 	end)
 end
 

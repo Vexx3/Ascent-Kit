@@ -17,7 +17,6 @@ export type PublicCosmetic = {
 	rarity: ConfigTypes.Rarity,
 	hint: string,
 	unlocked: boolean,
-	equipped: boolean,
 }
 
 export type PublicCatalog = {
@@ -28,14 +27,12 @@ export type PublicCatalog = {
 export type State = {
 	success: boolean,
 	catalog: PublicCatalog,
-	equippedCosmetics: EquippedCosmetics,
 }
 
 export type Result = {
 	success: boolean,
 	code: string,
 	message: string,
-	state: State?,
 }
 
 return nil

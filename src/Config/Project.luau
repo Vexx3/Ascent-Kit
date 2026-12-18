@@ -97,8 +97,7 @@ const Project: ConfigTypes.Project = {
 	--   "NoSave" reads the real save under dataStoreKeyStudio and never writes it
 	dataStoreStudioMode = "Mock",
 
-	-- Seconds between timer updates sent to players. Lower is smoother and
-	-- uses more network; 2 is plenty for a tower timer.
+	-- Seconds between drift checks. Clients draw their timer from the shared start time.
 	timerSyncInterval = 2,
 
 	-- How often, in seconds, the server checks whether players have reached a
@@ -109,6 +108,10 @@ const Project: ConfigTypes.Project = {
 	-- restart that rebuilds the tower waits at least half a second whatever
 	-- this says, since that is thousands of parts cloned for one player.
 	restartCooldown = 0.1,
+
+	-- Keep one clean copy of the current tower's client objects for restarts.
+	-- Saves repeat downloads at the cost of extra memory and a longer first load.
+	cacheClientObjects = false,
 
 	-- Restarting during a tower rush sends the player back to its first tower
 	-- instead of restarting only the tower they are in.

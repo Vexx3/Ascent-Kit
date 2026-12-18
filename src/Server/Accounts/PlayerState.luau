@@ -17,10 +17,19 @@ const MARKERS = Instances.waitForChildAsync(Workspace, "Markers")
 
 const PlayerState = {}
 
+function PlayerState.syncTimer(session: PlayerInfo): ()
+	const running = session.currentTower ~= "" and not session.awaitingReady
+	PlayerAttributes.publishTimer(
+		session.player,
+		session.towerTimer,
+		if running then Workspace:GetServerTimeNow() else nil
+	)
+end
+
 function PlayerState.updatePlayerInfoStats(session: PlayerInfo): ()
+	PlayerState.syncTimer(session)
 	PlayerAttributes.publishRun(session.player, {
 		currentTower = session.currentTower,
-		towerTimer = session.towerTimer,
 		mode = session.mode,
 		currentTowerRush = session.currentTowerRush,
 		currentTowerRushIndex = session.currentTowerRushIndex,

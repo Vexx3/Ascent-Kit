@@ -5,7 +5,6 @@ const EconomyFeatures = require("@Shared/Shop/EconomyFeatures")
 const Formatting = require("@Shared/Formatting")
 const GamePassesConfig = require("@Config/GamePasses")
 const Gifting = require("@Client/Shop/Gifting")
-const Instances = require("@Shared/Instances")
 const MenuUI = require("@Client/UI/Components/MenuUI")
 const MessagesConfig = require("@Config/Messages")
 const Notification = require("@Client/UI/Components/Notification")
@@ -24,7 +23,6 @@ type Product = {
 	description: string,
 	icon: string,
 	price: number?,
-	isForSale: boolean,
 }
 
 const Data = AccountData.Client
@@ -44,27 +42,13 @@ for layoutOrder, entry in ENTRIES do
 end
 table.freeze(ENTRIES)
 
-const products: { [string]: Product? } = {}
-
 const GamePassList = {}
 
 const function robuxPrice(price: number): string
 	return Formatting.fill(Messages.robuxPrice, { Price = tostring(math.floor(price)) })
 end
 
-const function updateBuyButton(button: TextButton, entry: Entry): ()
-	const product = products[entry.name]
-	const price = if product ~= nil then product.price else nil
-	button.Text = if price ~= nil then robuxPrice(price) else Messages.buy
-	ShopItemView.applyButtonStyle(button, true, true)
-end
-
-const function openInfoModal(entry: Entry): ()
-	const product = products[entry.name]
-	if product == nil or not product.isForSale then
-		return
-	end
-
+const function openInfoModal(entry: Entry, product: Product): ()
 	ShopModal.show(function(modal: GuiObject, modalTrove: Trove.Trove): ()
 		ShopItemView.setOptionalPlainText(modal, "InfoName", product.name)
 		ShopItemView.setOptionalText(
@@ -109,18 +93,11 @@ const function openInfoModal(entry: Entry): ()
 	end)
 end
 
-const function createRow(list: GuiObject, template: ImageLabel, entry: Entry): ()
-	const product = products[entry.name]
-	if product == nil or not product.isForSale then
-		return
-	end
-
-	const row = template:Clone() :: ImageLabel
+const function showRow(list: GuiObject, row: ImageLabel, entry: Entry, product: Product): ()
 	row.Name = `GamePass-{entry.id}`
 	row.Visible = true
 	row.LayoutOrder = entry.layoutOrder
 	ShopItemView.setIcon(row, product.icon)
-	Instances.markGenerated(row)
 
 	ShopItemView.setOptionalText(row, "NameLabel", product.name, nil)
 	ShopItemView.setOptionalText(row, "DescriptionLabel", product.description, nil)
@@ -133,10 +110,11 @@ const function createRow(list: GuiObject, template: ImageLabel, entry: Entry): (
 			`{list:GetFullName()}.Template needs a TextButton named BuyButton.`
 		)
 	else
-		updateBuyButton(buyButton, entry)
+		buyButton.Text = if product.price ~= nil then robuxPrice(product.price) else Messages.buy
+		ShopItemView.applyButtonStyle(buyButton, true, true)
 		buyButton.Activated:Connect(function()
 			MenuUI.playClick()
-			openInfoModal(entry)
+			openInfoModal(entry, product)
 		end)
 		buyButton.MouseEnter:Connect(MenuUI.playHover)
 	end
@@ -144,26 +122,11 @@ const function createRow(list: GuiObject, template: ImageLabel, entry: Entry): (
 	row.Parent = list
 end
 
-function GamePassList.render(list: GuiObject): ()
-	const template = list:FindFirstChild("Template")
-	if template == nil or not template:IsA("ImageLabel") then
-		ShopItemView.warnOnce(
-			"missing-game-pass-template",
-			`{list:GetFullName()} needs its existing ImageLabel named Template.`
-		)
-		return
+const function readProduct(entry: Entry, info: { [string]: unknown }?): Product?
+	if info == nil or info.IsForSale ~= true or info.CanBeSoldInThisGame == false then
+		return nil
 	end
 
-	list.Visible = true
-	template.Visible = false
-	Instances.sweepGenerated(list)
-
-	for _, entry in ENTRIES do
-		createRow(list, template, entry)
-	end
-end
-
-const function readProduct(entry: Entry, info: { [string]: unknown }): Product?
 	const rawName = info.Name
 	if type(rawName) ~= "string" or rawName == "" then
 		ShopItemView.warnOnce(
@@ -189,27 +152,29 @@ const function readProduct(entry: Entry, info: { [string]: unknown }): Product?
 		description = if type(info.Description) == "string" then info.Description else "",
 		icon = icon,
 		price = price,
-		isForSale = info.IsForSale == true and info.CanBeSoldInThisGame ~= false,
 	}
 end
 
-function GamePassList.setup(trove: Trove.Trove, onChanged: () -> ()): ()
-	-- Asked for together, because Roblox only coalesces requests in flight at the
-	-- same time: one burst costs one request where row-by-row costs one each.
-	const names: { string } = {}
-	for _, entry in ENTRIES do
-		table.insert(names, entry.name)
+function GamePassList.setup(trove: Trove.Trove, list: GuiObject): ()
+	const template = list:FindFirstChild("Template")
+	if template == nil or not template:IsA("ImageLabel") then
+		ShopItemView.warnOnce(
+			"missing-game-pass-template",
+			`{list:GetFullName()} needs its existing ImageLabel named Template.`
+		)
+		return
 	end
-	Data.PrefetchProductInfo(names)
 
+	list.Visible = true
+	template.Visible = false
 	for _, entry in ENTRIES do
+		const rowTrove = trove:Extend()
 		trove:Add(Data.ObserveProductInfo(entry.name, function(info: { [string]: unknown }?): ()
-			const product = if info ~= nil then readProduct(entry, info) else nil
-			if product == nil and products[entry.name] == nil then
-				return
+			rowTrove:Clean()
+			const product = readProduct(entry, info)
+			if product ~= nil then
+				showRow(list, rowTrove:Clone(template), entry, product)
 			end
-			products[entry.name] = product
-			onChanged()
 		end) :: Trove.Trackable)
 	end
 end

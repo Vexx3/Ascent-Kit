@@ -44,10 +44,9 @@ const function displayMessage(message: string, color: Color3, isFancyText: boole
 end
 
 local showWins = true
-local legitWinsOnly = false
 
 const function displayWinMessage(info: ClientWinMessageInfo): ()
-	if not showWins or (legitWinsOnly and info.allJumps) then
+	if not showWins then
 		return
 	end
 	const boostList = Formatting.formatBoosts(info.boostsUsed)
@@ -82,7 +81,6 @@ const TowerDisplay = {}
 
 function TowerDisplay.applySettings(settings: ConfigTypes.Settings): ()
 	showWins = settings.winMessages ~= false
-	legitWinsOnly = settings.legitWinMessagesOnly == true
 end
 
 function TowerDisplay.start(): ()

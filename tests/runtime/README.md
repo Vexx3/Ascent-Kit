@@ -1,9 +1,8 @@
 # Runtime regressions
 
-Run `npm run test:runtime` after installing the pinned tools with Rokit. These
-tests use Lune 0.11.1 and execute the authored Luau modules as they ship, with
-fixtures supplied for Roblox services, avatar loading, networking, and
-scheduling.
+Run `npm run setup` once, then `npm run test:runtime`. Lune runs the authored
+modules and the installed Trove package with fixtures for Roblox services,
+avatar loading, networking, and scheduling.
 
 The suites are themselves checked: `npm test` formats, lints and type-checks
 them in strict mode (`npm run check:types:tests`), with Lune's definitions

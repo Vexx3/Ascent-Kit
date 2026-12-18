@@ -5,12 +5,6 @@ export type Sign = {
 	target: Instance?,
 }
 
-const NAMES: { [string]: boolean } = {
-	Sign = true,
-	PortalSign = true,
-	ChartLine = true,
-}
-
 const FOLDER_NAME = "Signs"
 const SIGN_NAME = "Sign"
 
@@ -67,10 +61,7 @@ end
 
 function SignModel.read(tower: Instance): { Sign }
 	const signs: { Sign } = {}
-	for _, descendant in tower:GetDescendants() do
-		if NAMES[descendant.Name] ~= true then
-			continue
-		end
+	for _, descendant in tower:QueryDescendants("ObjectValue#Sign, #PortalSign, #ChartLine") do
 		if descendant:IsA("ObjectValue") then
 			table.insert(signs, { instance = descendant, target = descendant.Value })
 		elseif descendant.Name ~= SIGN_NAME then

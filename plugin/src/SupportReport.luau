@@ -1,3 +1,4 @@
+const ScriptEditorService = game:GetService("ScriptEditorService")
 const TextChatService = game:GetService("TextChatService")
 const Workspace = game:GetService("Workspace")
 
@@ -90,12 +91,9 @@ const function find(path: string): Instance?
 	return node
 end
 
-const function sourceOf(instance: Instance): string?
-	if not instance:IsA("Script") and not instance:IsA("ModuleScript") then
-		return nil
-	end
-	const ok, source = pcall(function(): unknown
-		return (instance :: any).Source
+const function sourceOf(instance: LuaSourceContainer): string?
+	const ok, source = pcall(function()
+		return ScriptEditorService:GetEditorSource(instance)
 	end)
 	return if ok and type(source) == "string" then source else nil
 end
@@ -106,8 +104,10 @@ const function scriptsUnder(path: string): { [string]: string }
 	if root == nil then
 		return found
 	end
-	const candidates = root:GetDescendants()
-	table.insert(candidates, root)
+	const candidates = root:QueryDescendants("LuaSourceContainer")
+	if root:IsA("LuaSourceContainer") then
+		table.insert(candidates, root)
+	end
 	for _, instance in candidates do
 		const source = sourceOf(instance)
 		if source ~= nil then

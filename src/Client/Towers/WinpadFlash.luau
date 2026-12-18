@@ -1,73 +1,71 @@
+const CollectionService = game:GetService("CollectionService")
 const Players = game:GetService("Players")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const Workspace = game:GetService("Workspace")
 
 const PlayerAttributes = require("@Shared/PlayerAttributes")
 const ProjectConfig = require("@Config/Project")
 
+const Tags = require("@Shared/Tags")
+
 const MATERIALS = Enum.Material:GetEnumItems()
 
-const padsByTower: { [Instance]: { BasePart }? } = {}
 local started = false
 
 const WinpadFlash = {}
 
-const function isWinpad(instance: Instance): boolean
-	return instance.Name == "WinPad" and instance:IsA("BasePart")
-end
-
-const function padsOf(folder: Instance): { BasePart }
-	const pads = padsByTower[folder]
-	if pads ~= nil then
-		return pads
+const function addParticlesAsync(): ()
+	const template = ReplicatedStorage:WaitForChild("WinpadParticles", 15)
+	if template == nil or not template:IsA("ParticleEmitter") then
+		return
 	end
-	const found: { BasePart } = {}
-	for _, pad in folder:QueryDescendants("BasePart#WinPad") do
-		table.insert(found, pad :: BasePart)
+	const function attach(pad: Instance): ()
+		if pad:IsA("BasePart") and not pad:FindFirstChild(template.Name) then
+			template:Clone().Parent = pad
+		end
 	end
-	folder.DescendantAdded:Connect(function(descendant)
-		if isWinpad(descendant) then
-			table.insert(found, descendant :: BasePart)
-		end
-	end)
-	folder.DescendantRemoving:Connect(function(descendant)
-		if const index = table.find(found, descendant :: BasePart) then
-			table.remove(found, index)
-		end
-	end)
-	folder.Destroying:Once(function()
-		padsByTower[folder] = nil
-	end)
-	padsByTower[folder] = found
-	return found
+	CollectionService:GetInstanceAddedSignal(Tags.winpad):Connect(attach)
+	for _, pad in CollectionService:GetTagged(Tags.winpad) do
+		attach(pad)
+	end
 end
 
 const function flash(towers: Instance): ()
-	const flashed: { [string]: boolean } = {}
+	const occupied: { [string]: boolean } = {}
 	for _, player in Players:GetPlayers() do
-		const acronym = PlayerAttributes.currentTower(player)
-		const folder = if acronym ~= nil and not flashed[acronym]
-			then towers:FindFirstChild(acronym)
-			else nil
-		if acronym == nil or folder == nil then
+		if const acronym = PlayerAttributes.currentTower(player) then
+			occupied[acronym] = true
+		end
+	end
+	for _, pad in CollectionService:GetTagged(Tags.winpad) do
+		if not pad:IsA("BasePart") then
 			continue
 		end
-		flashed[acronym] = true
-		for _, pad in padsOf(folder) do
-			if ProjectConfig.winpadsChangeColor then
-				pad.Color = Color3.fromHSV(math.random(0, 100) / 100, 1, 1)
-			end
-			if ProjectConfig.winpadsChangeMaterial then
-				pad.Material = MATERIALS[math.random(1, #MATERIALS)]
-			end
+		local tower = pad.Parent
+		while tower ~= nil and tower.Parent ~= towers do
+			tower = tower.Parent
+		end
+		if tower == nil or not occupied[tower.Name] then
+			continue
+		end
+		if ProjectConfig.winpadsChangeColor then
+			pad.Color = Color3.fromHSV(math.random(0, 100) / 100, 1, 1)
+		end
+		if ProjectConfig.winpadsChangeMaterial then
+			pad.Material = MATERIALS[math.random(1, #MATERIALS)]
 		end
 	end
 end
 
 function WinpadFlash.start(): ()
-	if started or not (ProjectConfig.winpadsChangeColor or ProjectConfig.winpadsChangeMaterial) then
+	if started then
 		return
 	end
 	started = true
+	task.spawn(addParticlesAsync)
+	if not (ProjectConfig.winpadsChangeColor or ProjectConfig.winpadsChangeMaterial) then
+		return
+	end
 	task.spawn(function()
 		while true do
 			task.wait(ProjectConfig.winpadInterval)

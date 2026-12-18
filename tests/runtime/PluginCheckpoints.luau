@@ -86,6 +86,29 @@ partIn(stored, "1")
 partIn(stored, "2")
 partIn(stored, "3")
 
+const mixed = tower("Mixed")
+const mixedFolder = folderIn(root, "Mixed")
+partIn(mixedFolder, "1")
+partIn(mixedFolder, "01")
+partIn(mixedFolder, "0")
+partIn(mixedFolder, "-2")
+partIn(mixedFolder, "3.5")
+const correct = partIn(mixed, "WinPad")
+const misnamedWinpad = partIn(mixed, "winPaD")
+const details = TowerModel.read(mixed)
+assert(
+	#details.checkpointNumbers == 1 and #details.strayCheckpoints == 4,
+	"only canonical positive checkpoint numbers count"
+)
+assert(
+	#details.winpads == 1 and details.winpads[1].part == correct,
+	"only exact WinPad names register"
+)
+assert(
+	#details.misnamedWinpads == 1 and details.misnamedWinpads[1] == misnamedWinpad,
+	"the same scan finds misnamed winpads"
+)
+
 const before = TowerModel.read(shownTower)
 assert(before.editableCheckpoints == stored, "at home, the ServerStorage folder is the one edited")
 assert(#before.checkpointNumbers == 3, "and its three checkpoints are counted")

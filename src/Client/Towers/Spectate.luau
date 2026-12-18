@@ -29,8 +29,6 @@ const setupTrove = Trove.new()
 const watchablePlayers: { Player } = {}
 local watchIndex = 1
 local isSpectating = false
-local lastSyncedTimer = 0
-local lastSyncTime = 0
 local started = false
 local watchedPlayer: Player? = nil
 local watchedHumanoid: Humanoid? = nil
@@ -164,17 +162,6 @@ const function updateTower(targetPlayer: Player): ()
 	showRun(true)
 end
 
-const function syncTimer(targetPlayer: Player): ()
-	const timer = PlayerAttributes.towerTimer(targetPlayer)
-	if timer > 0 then
-		lastSyncedTimer = timer
-		lastSyncTime = os.clock()
-	else
-		lastSyncedTimer = 0
-		lastSyncTime = 0
-	end
-end
-
 const function updateBoost(targetPlayer: Player): ()
 	const boostNames = PlayerAttributes.boostItemNames(targetPlayer)
 	boostUsedLabel.Visible = boostNames ~= nil and boostNames ~= ""
@@ -241,7 +228,6 @@ end
 
 const PANEL_UPDATERS: { { attribute: PlayerAttributes.Name, updaters: { (Player) -> () } } } = {
 	{ attribute = "CurrentTower", updaters = { updateTower, updateMode } },
-	{ attribute = "TowerTimer", updaters = { syncTimer } },
 	{ attribute = "BoostItemNames", updaters = { updateBoost } },
 	{ attribute = "Modifiers", updaters = { updateModifiers } },
 	{ attribute = "RunMode", updaters = { updateMode } },
@@ -278,6 +264,7 @@ const function updatePlayerFrame(targetPlayer: Player): ()
 	end
 
 	local elapsedSinceUpdate = 0
+	local lastStatusCheck = 0
 	spectateTrove:Add(RunService.Heartbeat:Connect(function(deltaTime)
 		elapsedSinceUpdate += deltaTime
 		if elapsedSinceUpdate < 0.05 then
@@ -290,11 +277,13 @@ const function updatePlayerFrame(targetPlayer: Player): ()
 				setCameraSubject(watchedHumanoid)
 			end
 		end
-		if lastSyncedTimer > 0 and lastSyncTime > 0 then
-			const elapsed = os.clock() - lastSyncTime
-			towerTimerLabel.Text = Time.formatTimer(lastSyncedTimer + elapsed)
-		else
-			towerTimerLabel.Text = Time.formatTimer(0)
+		towerTimerLabel.Text = Time.formatTimer(
+			PlayerAttributes.towerTimer(targetPlayer, Workspace:GetServerTimeNow())
+		)
+		if os.clock() - lastStatusCheck >= 1 then
+			lastStatusCheck = os.clock()
+			updateMusicTarget()
+			updatePlayerFPS()
 		end
 	end))
 end
@@ -452,7 +441,8 @@ function Spectate.setup(hud: ScreenGui): ()
 	hidePanel()
 	collapseWhenEmpty(spectateFrame:FindFirstChild("StatusRow", true))
 	collapseWhenEmpty(spectateFrame:FindFirstChild("Footer", true))
-	setupTrove:Add(PerformanceStats.observeFps(function(fps: number)
+	const reporting = setupTrove:Extend()
+	const function report(fps: number): ()
 		const manager = SettingsEffects.getMusicManager()
 		const currentSong = if manager ~= nil then manager.CurrentSong else nil
 		const sound = if currentSong ~= nil and currentSong.song.IsPlaying
@@ -463,9 +453,16 @@ function Spectate.setup(hud: ScreenGui): ()
 			sound,
 			if sound ~= nil then sound.TimePosition else 0
 		)
-		updateMusicTarget()
-		updatePlayerFPS()
-	end) :: Trove.Trackable)
+	end
+
+	const function updateReporting(): ()
+		reporting:Clean()
+		if PlayerAttributes.spectatorCount(localPlayer) > 0 then
+			reporting:Add(PerformanceStats.observeFps(report) :: Trove.Trackable)
+		end
+	end
+	setupTrove:Add(PlayerAttributes.changed(localPlayer, "SpectatorCount"):Connect(updateReporting))
+	updateReporting()
 
 	const function bindStep(
 		actionName: InputActions.ActionName,

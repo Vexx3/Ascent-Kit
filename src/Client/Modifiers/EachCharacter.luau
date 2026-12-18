@@ -17,9 +17,7 @@ function EachCharacter.bind(setup: (character: Model, trove: Trove.Trove) -> ())
 	if localPlayer.Character ~= nil then
 		bind(localPlayer.Character)
 	end
-	return function()
-		trove:Destroy()
-	end
+	return trove:WrapClean()
 end
 
 return EachCharacter

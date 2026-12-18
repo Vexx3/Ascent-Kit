@@ -77,11 +77,7 @@ function KitCode.missing(): { Part }
 	return missing
 end
 
-const function packageIdOf(root: Instance): number?
-	const link = root:FindFirstChildOfClass("PackageLink")
-	if link == nil then
-		return nil
-	end
+const function packageIdOf(link: PackageLink): number?
 	const ok, id = pcall(function()
 		return link.PackageId
 	end)
@@ -106,18 +102,18 @@ function KitCode.strays(missing: { Part }): { [Part]: Instance }
 		return found
 	end
 	for _, service in game:GetChildren() do
-		const ok, descendants = pcall(function()
-			return service:GetDescendants()
+		const ok, links = pcall(function()
+			return service:QueryDescendants("PackageLink")
 		end)
 		if not ok then
 			continue
 		end
-		for _, instance in descendants do
-			if not instance:IsA("PackageLink") or instance.Parent == nil then
+		for _, link in links do
+			const root = link.Parent
+			if root == nil then
 				continue
 			end
-			const root = instance.Parent :: Instance
-			const id = packageIdOf(root)
+			const id = packageIdOf(link :: PackageLink)
 			const part = if id ~= nil then wanted[id] else nil
 			if part ~= nil and found[part] == nil then
 				found[part] = root

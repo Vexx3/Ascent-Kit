@@ -1,10 +1,17 @@
-const ShopCatalog = require("@Client/Shop/ShopCatalog")
-const ShopTypes = require("@Shared/Shop/ShopTypes")
+const Workspace = game:GetService("Workspace")
 
-type FeaturedWindow = ShopTypes.FeaturedWindow
+const EconomyConfig = require("@Config/Economy")
+const Featured = require("@Shared/Shop/Featured")
+const Formatting = require("@Shared/Formatting")
+const MessagesConfig = require("@Config/Messages")
+const Notification = require("@Client/UI/Components/Notification")
+const ShopCatalog = require("@Client/Shop/ShopCatalog")
+
+const WARN_BEFORE_SECONDS = EconomyConfig.shop.featured.refreshWarning or 30
+const NOTICE_SECONDS = 6
 
 type FeaturedRotation = {
-	sync: (featured: FeaturedWindow?) -> number,
+	sync: () -> number,
 	updateCountdown: (root: GuiObject?) -> (),
 	start: (getRoot: () -> GuiObject?, onRefresh: () -> ()) -> (),
 	destroy: () -> (),
@@ -13,35 +20,19 @@ type FeaturedRotation = {
 const FeaturedRotation = {}
 
 function FeaturedRotation.new(): FeaturedRotation
-	local serverTimeOffset = 0
 	local refreshStartedAt = 0
 	local refreshEndsAt = 0
-	local seed = 0
 	local countdown: thread? = nil
 
 	const function getServerNow(): number
-		return os.time() + serverTimeOffset
+		return math.floor(Workspace:GetServerTimeNow())
 	end
 
-	const function getLocalWindow(): (number, number, number)
-		return ShopCatalog.getLocalWindow(getServerNow())
-	end
-
-	const function sync(featured: FeaturedWindow?): number
-		if featured ~= nil then
-			serverTimeOffset = featured.serverTime - os.time()
-			refreshStartedAt = featured.refreshStartedAt
-			refreshEndsAt = featured.refreshEndsAt
-			seed = featured.seed
-		else
-			refreshStartedAt, refreshEndsAt, seed = getLocalWindow()
-		end
-
-		if refreshEndsAt <= refreshStartedAt then
-			refreshStartedAt, refreshEndsAt, seed = getLocalWindow()
-		end
-
-		return seed
+	const function sync(): number
+		const start, duration = Featured.getWindow(getServerNow())
+		refreshStartedAt = start
+		refreshEndsAt = start + duration
+		return start
 	end
 
 	const function updateCountdown(root: GuiObject?): ()
@@ -81,14 +72,26 @@ function FeaturedRotation.new(): FeaturedRotation
 	const function start(getRoot: () -> GuiObject?, onRefresh: () -> ()): ()
 		destroy()
 		countdown = task.spawn(function()
+			local previous = refreshEndsAt - getServerNow()
 			while true do
-				if getServerNow() >= refreshEndsAt then
+				task.wait(1)
+				const remaining = refreshEndsAt - getServerNow()
+				if remaining <= 0 then
 					onRefresh()
+					previous = refreshEndsAt - getServerNow()
+					Notification.show(MessagesConfig.shopRotation.refreshed, NOTICE_SECONDS)
 				else
+					if previous > WARN_BEFORE_SECONDS and remaining <= WARN_BEFORE_SECONDS then
+						Notification.show(
+							Formatting.fill(MessagesConfig.shopRotation.warning, {
+								time = `{remaining} seconds`,
+							}),
+							NOTICE_SECONDS
+						)
+					end
+					previous = remaining
 					updateCountdown(getRoot())
 				end
-
-				task.wait(1)
 			end
 		end)
 	end

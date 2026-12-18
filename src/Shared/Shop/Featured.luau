@@ -1,4 +1,3 @@
-const ConfigTypes = require("@Shared/ConfigTypes")
 const EconomyConfig = require("@Config/Economy")
 
 const ShopConfig = EconomyConfig.shop
@@ -48,7 +47,7 @@ function Featured.getDiscountPercent(): number
 	return math.clamp(math.floor(ShopConfig.featured.discountPercent), 0, 90)
 end
 
-function Featured.getPrice(item: ConfigTypes.ShopItem, isItemFeatured: boolean): number
+function Featured.getPrice(item: { read price: number }, isItemFeatured: boolean): number
 	if not isItemFeatured then
 		return item.price
 	end

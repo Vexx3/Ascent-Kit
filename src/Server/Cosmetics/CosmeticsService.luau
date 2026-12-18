@@ -7,15 +7,15 @@ const BlinkServer = require("@ServerNetwork/BlinkServer")
 const CharacterSpawns = require("@Server/Accounts/CharacterSpawns")
 const ConfigTypes = require("@Shared/ConfigTypes")
 const Cooldown = require("@Server/Cooldown")
+const CosmeticAppearance = require("@Shared/Cosmetics/CosmeticAppearance")
 const CosmeticAssets = require("@Server/Cosmetics/CosmeticAssets")
 const CosmeticTypes = require("@Shared/Cosmetics/CosmeticTypes")
 const CosmeticUnlocks = require("@Server/Cosmetics/CosmeticUnlocks")
 const EconomyFeatures = require("@Shared/Shop/EconomyFeatures")
 const MessagesConfig = require("@Config/Messages")
-const PreviewRig = require("@Server/Cosmetics/PreviewRig")
+const PreviewAssets = require("@Server/Cosmetics/PreviewAssets")
 
 type CosmeticCategory = ConfigTypes.CosmeticCategory
-type CosmeticItem = ConfigTypes.CosmeticItem
 type CosmeticSlot = ConfigTypes.CosmeticSlot
 type EquippedCosmetics = CosmeticTypes.EquippedCosmetics
 type PlayerData = AccountTypes.PlayerData
@@ -83,7 +83,6 @@ const function getPublicCategoryAsync(
 	category: CosmeticCategory
 ): { [string]: PublicCosmetic }
 	const result: { [string]: PublicCosmetic } = {}
-	const slot = CosmeticUnlocks.getSlot(category)
 	for cosmeticId, item in CosmeticUnlocks.getCategoryItems(category) do
 		result[cosmeticId] = {
 			id = cosmeticId,
@@ -93,7 +92,6 @@ const function getPublicCategoryAsync(
 			hint = CosmeticUnlocks.getHint(item),
 			unlocked = CosmeticUnlocks.isUnlockedAsync(player, data, category, cosmeticId, item)
 				== true,
-			equipped = equippedIn(data.equippedCosmetics, slot) == cosmeticId,
 		}
 	end
 	return result
@@ -109,7 +107,6 @@ end
 const EMPTY_STATE: CosmeticsState = {
 	success = false,
 	catalog = { Trails = {}, Auras = {} },
-	equippedCosmetics = { Trail = nil, Aura = nil },
 }
 
 const function getCosmeticsStateAsync(player: Player): CosmeticsState
@@ -122,7 +119,6 @@ const function getCosmeticsStateAsync(player: Player): CosmeticsState
 	return {
 		success = true,
 		catalog = getPublicCatalogAsync(player, data),
-		equippedCosmetics = data.equippedCosmetics,
 	}
 end
 
@@ -134,16 +130,7 @@ const function requestState(player: Player, _data: nil?): CosmeticsState
 end
 
 const function refuse(code: string, message: string): CosmeticsResult
-	return { success = false, code = code, message = message, state = nil }
-end
-
-const function sendStateAsync(player: Player, state: CosmeticsState?): ()
-	const current = state or getCosmeticsStateAsync(player)
-	-- Working the state out can yield past a player leaving, and firing to one
-	-- who has gone makes Blink keep a buffer for them it never frees.
-	if player.Parent == Players then
-		BlinkServer.CosmeticsStateUpdate.Fire(player, current)
-	end
+	return { success = false, code = code, message = message }
 end
 
 function CosmeticsService.unlockPlayerCosmetic(
@@ -177,9 +164,6 @@ function CosmeticsService.unlockPlayerCosmetic(
 			reason = tostring(message),
 		})
 		return false
-	end
-	if unlocked then
-		sendStateAsync(player)
 	end
 	return unlocked
 end
@@ -216,16 +200,14 @@ function CosmeticsService.revokePlayerCosmetic(
 	end
 	if removed then
 		CosmeticsService.applyEquipped(player)
-		sendStateAsync(player)
 	end
 	return removed
 end
 
 const function applyEquippedCategory(
-	player: Player,
+	character: Model,
 	data: PlayerData,
-	category: CosmeticCategory,
-	apply: (Player, string, CosmeticItem) -> boolean
+	category: CosmeticCategory
 ): ()
 	const cosmeticId = equippedIn(data.equippedCosmetics, CosmeticUnlocks.getSlot(category))
 	if cosmeticId == nil then
@@ -233,7 +215,7 @@ const function applyEquippedCategory(
 	end
 	const item = CosmeticUnlocks.getCosmetic(category, cosmeticId)
 	if item ~= nil then
-		apply(player, cosmeticId, item)
+		CosmeticAssets.apply(character, category, cosmeticId, item)
 	end
 end
 
@@ -244,13 +226,17 @@ function CosmeticsService.applyEquipped(player: Player): ()
 	end
 	data = ensureValidEquippedAsync(player, data)
 
-	CosmeticAssets.removeCategoryFromCharacter(player.Character, "Trails")
-	CosmeticAssets.removeCategoryFromCharacter(player.Character, "Auras")
+	const character = player.Character
+	if character == nil then
+		return
+	end
+	CosmeticAppearance.removeCategoryFromCharacter(character, "Trails")
+	CosmeticAppearance.removeCategoryFromCharacter(character, "Auras")
 	if EconomyFeatures.cosmeticCategoryEnabled("Trails") then
-		applyEquippedCategory(player, data, "Trails", CosmeticAssets.applyTrail)
+		applyEquippedCategory(character, data, "Trails")
 	end
 	if EconomyFeatures.cosmeticCategoryEnabled("Auras") then
-		applyEquippedCategory(player, data, "Auras", CosmeticAssets.applyAura)
+		applyEquippedCategory(character, data, "Auras")
 	end
 end
 
@@ -309,13 +295,10 @@ function CosmeticsService.setPlayerCosmetic(
 	end
 
 	CosmeticsService.applyEquipped(player)
-	const state = getCosmeticsStateAsync(player)
-	sendStateAsync(player, state)
 	return {
 		success = true,
 		code = if cosmeticId == nil then "Unequipped" else "Equipped",
 		message = if cosmeticId == nil then messages.unequipped else messages.equipped,
-		state = state,
 	}
 end
 
@@ -340,9 +323,9 @@ function CosmeticsService.start(): ()
 	started = true
 	BlinkServer.GetCosmeticsState.On(requestState)
 	BlinkServer.SetEquippedCosmetic.On(CosmeticsService.setPlayerCosmetic)
-	BlinkServer.PreviewCosmetic.On(PreviewRig.buildAsync)
-	BlinkServer.StopCosmeticPreview.On(PreviewRig.clear)
-	PreviewRig.start()
+	BlinkServer.PreviewCosmetic.On(PreviewAssets.send)
+	BlinkServer.StopCosmeticPreview.On(PreviewAssets.clear)
+	PreviewAssets.start()
 	CharacterSpawns.each(reapply)
 	Players.PlayerAdded:Connect(addPlayer)
 	Players.PlayerRemoving:Connect(removePlayer)

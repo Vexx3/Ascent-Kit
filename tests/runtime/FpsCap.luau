@@ -84,11 +84,12 @@ assert(FpsCap.step("144", -1, skip) == "60", "and so does Decrease")
 assert(FpsCap.step("Off", 1, skip) == "60", "an unskipped neighbour is still the next step")
 const top = { ["165"] = true, ["240"] = true }
 assert(FpsCap.step("144", 1, top) == "144", "with every faster rate skipped, Increase does nothing")
-assert(FpsCap.step("60", -1, { Off = true }) == "Off", "Off cannot be skipped")
+assert(FpsCap.step("60", -1, { Off = true }) == "60", "Decrease stops when Off is skipped")
+assert(FpsCap.step("Off", 1, { Off = true }) == "60", "a manually selected Off still steps up")
 
 assert(
-	table.concat(Schema.fpsCapSkips({ "240", "Off", "60", "60", "999", 144 }), ",") == "60,240",
-	"Off, unknown rates, numbers and repeats are dropped, and the order is the options'"
+	table.concat(Schema.fpsCapSkips({ "240", "Off", "60", "60", "999", 144 }), ",") == "Off,60,240",
+	"Off is saved in option order, and unknown rates, numbers and repeats are dropped"
 )
 
 print("PASS FPS cap: options built from Config, two keys that stop at both ends, and skipped rates")

@@ -76,10 +76,7 @@ function TowerActions.addCheckpoint(info: TowerModel.TowerInfo): ()
 			folder = made
 		end
 
-		local highest = 0
-		for _, number in info.checkpointNumbers do
-			highest = math.max(highest, number)
-		end
+		const highest = info.checkpointNumbers[#info.checkpointNumbers] or 0
 
 		const part = Instance.new("Part")
 		part.Name = tostring(highest + 1)
@@ -125,12 +122,13 @@ function TowerActions.portalsTo(acronym: string): { BasePart }
 	if portals == nil then
 		return found
 	end
-	for _, descendant in portals:GetDescendants() do
-		if descendant.Name ~= TowerModel.PORTAL_VALUE_NAME or not descendant:IsA("StringValue") then
-			continue
-		end
+	for _, descendant in portals:QueryDescendants(`StringValue#{TowerModel.PORTAL_VALUE_NAME}`) do
 		const part = descendant.Parent
-		if descendant.Value == acronym and part ~= nil and part:IsA("BasePart") then
+		if
+			(descendant :: StringValue).Value == acronym
+			and part ~= nil
+			and part:IsA("BasePart")
+		then
 			table.insert(found, part)
 		end
 	end
@@ -258,10 +256,7 @@ end
 
 const function renameEndings(tower: Instance, old: string, new: string): ()
 	const numbered = `^{LuauSource.escape(old)}(%d+)$`
-	for _, descendant in tower:GetDescendants() do
-		if descendant.Name ~= TowerModel.WINPAD_NAME or not descendant:IsA("BasePart") then
-			continue
-		end
+	for _, descendant in tower:QueryDescendants(`BasePart#{TowerModel.WINPAD_NAME}`) do
 		const ending = descendant:GetAttribute("EndingID")
 		if ending == old then
 			descendant:SetAttribute("EndingID", new)

@@ -438,6 +438,7 @@ test("an unknown rush definition cannot complete", function()
 end)
 
 type FakePad = {
+	AddTag: (self: unknown, tag: string) -> (),
 	Name: string,
 	IsA: (self: unknown, class: string) -> boolean,
 	SetAttribute: () -> (),
@@ -506,6 +507,9 @@ test("rush minimum time uses the current tower split", function()
 	session.debugItemUsed = false
 
 	const winpad: FakePad = {
+		AddTag = function(_, tag)
+			assert(tag == Support.tags.winpad, "the client recognizes every registered winpad")
+		end,
 		Name = "WinPad",
 		IsA = function(_self: unknown, class: string): boolean
 			return class == "BasePart"
@@ -529,6 +533,7 @@ test("rush minimum time uses the current tower split", function()
 		},
 	}
 	const module = Support.load("src/Server/Towers/Winpads.luau", {
+		["@Shared/Tags"] = Support.tags,
 		["@Shared/Formatting"] = Support.formatting,
 		["@Shared/Modifiers/ModifierRules"] = Support.modifierRules(modifiersConfig),
 		["@Server/Announcements/AnnouncementsService"] = {
@@ -641,7 +646,7 @@ test("rush minimum time uses the current tower split", function()
 		},
 		["@Server/Leaderboards/LeaderboardsService"] = { recordBest = function() end },
 		["@Config/Messages"] = Support.messages,
-	}, { ServerStorage = {} }, {
+	}, { ReplicatedStorage = {}, ServerStorage = {} }, {
 		task = {
 			wait = function() end,
 			spawn = function(callback: (...unknown) -> (), ...: unknown)

@@ -176,7 +176,8 @@ const Template = {
 		showSpectatorCount = SettingsConfig.showSpectatorCount == true,
 		keyOverlay = SettingsConfig.keyOverlay == true,
 		winMessages = SettingsConfig.winMessages ~= false,
-		legitWinMessagesOnly = SettingsConfig.legitWinMessagesOnly == true,
+		-- Retain the field for places using older packages with the same profile.
+		legitWinMessagesOnly = false,
 		ringSelectDetailedProgress = RingSelectConfig.detailedProgress,
 		checkpointCamera = SettingsConfig.checkpointCamera ~= false,
 		checkpointButtons = SettingsConfig.checkpointButtons ~= false,

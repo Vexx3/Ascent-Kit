@@ -15,9 +15,8 @@ const PING_LABEL = "Ping: {Ping}MS"
 
 const localPlayer = Players.LocalPlayer
 const sampled = Signal.new() :: Signal.Signal<number>
-local pill: typeof(TopbarPlus.new())? = nil
-local connection: RBXScriptConnection? = nil
-local renderConnection: RBXScriptConnection? = nil
+local pill: TopbarPlus.Icon? = nil
+local sampleConnection: RBXScriptConnection? = nil
 const shown: Shown = { fps = false, ping = false, labels = true }
 local observerCount = 0
 local latestFps: number? = nil
@@ -59,36 +58,29 @@ end
 
 const function updateSampling(): ()
 	if not isShowing() and observerCount == 0 then
-		if connection ~= nil then
-			connection:Disconnect()
-			connection = nil
-		end
-		if renderConnection ~= nil then
-			renderConnection:Disconnect()
-			renderConnection = nil
+		if sampleConnection ~= nil then
+			sampleConnection:Disconnect()
+			sampleConnection = nil
 		end
 		latestFps = nil
 		return
 	end
-	if connection ~= nil then
+	if sampleConnection ~= nil then
 		return
 	end
 
 	local frames = 0
-	local sampledAt = os.clock()
-	renderConnection = RunService.PreRender:Connect(function()
+	local elapsed = 0
+	sampleConnection = RunService.PreRender:Connect(function(deltaTime)
 		frames += 1
-	end)
-	connection = RunService.Heartbeat:Connect(function()
-		const now = os.clock()
-		const elapsed = now - sampledAt
+		elapsed += deltaTime
 		if elapsed < SAMPLE_INTERVAL then
 			return
 		end
 
 		const fps = math.round(frames / elapsed)
 		frames = 0
-		sampledAt = now
+		elapsed = 0
 		latestFps = fps
 		task.defer(function()
 			redraw()
@@ -97,7 +89,7 @@ const function updateSampling(): ()
 	end)
 end
 
-const function getPill(): typeof(TopbarPlus.new())
+const function getPill(): TopbarPlus.Icon
 	const existing = pill
 	if existing ~= nil then
 		return existing
@@ -152,7 +144,11 @@ end
 function PerformanceStats.destroy(): ()
 	shown.fps = false
 	shown.ping = false
-	refresh()
+	if pill ~= nil then
+		pill:destroy()
+		pill = nil
+	end
+	updateSampling()
 end
 
 return PerformanceStats

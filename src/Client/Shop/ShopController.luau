@@ -24,9 +24,7 @@ type CosmeticCategory = ConfigTypes.CosmeticCategory
 type SectionId = "Featured" | "All"
 
 type ClientShopItem = ShopTypes.PublicItem
-type FeaturedState = ShopTypes.FeaturedWindow
 type PurchaseResult = ShopTypes.PurchaseResult
-type ShopState = ShopTypes.State
 
 type ShopEntry = ShopCatalog.Entry
 
@@ -63,7 +61,6 @@ const sectionTrove = Trove.new()
 local activeSection: SectionId = DEFAULT_SECTION
 local featuredEntries: { ShopEntry } = {}
 local featuredIds: { string } = {}
-local discountPercent = 0
 const featuredRotation = FeaturedRotation.new()
 local started = false
 local render: () -> ()
@@ -76,13 +73,8 @@ const function getTypeName(category: Category): string
 	return Messages.types[category] or category
 end
 
-const function refreshFeaturedEntries(featuredState: FeaturedState?): ()
-	const seed = featuredRotation.sync(featuredState)
-	featuredIds = Featured.pick(seed)
-	discountPercent = if featuredState ~= nil
-		then featuredState.discountPercent
-		else Featured.getDiscountPercent()
-
+const function refreshFeaturedEntries(): ()
+	featuredIds = Featured.pick(featuredRotation.sync())
 	featuredEntries = {}
 	for _, itemId in featuredIds do
 		const item = catalog[itemId]
@@ -93,10 +85,7 @@ const function refreshFeaturedEntries(featuredState: FeaturedState?): ()
 end
 
 const function getPrice(itemId: string, item: ClientShopItem): number
-	if discountPercent <= 0 or table.find(featuredIds, itemId) == nil then
-		return item.price
-	end
-	return math.clamp(math.floor(item.price * (100 - discountPercent) / 100), 1, item.price)
+	return Featured.getPrice(item, table.find(featuredIds, itemId) ~= nil)
 end
 
 const function getFeaturedRoot(): GuiObject?
@@ -134,7 +123,7 @@ const function startFeaturedCountdown(): ()
 		return
 	end
 	featuredRotation.start(getFeaturedRoot, function()
-		refreshFeaturedEntries(nil)
+		refreshFeaturedEntries()
 		render()
 	end)
 end
@@ -365,18 +354,6 @@ const function getTargetList(sectionRoot: GuiObject, listName: string): GuiObjec
 	return target
 end
 
-const function renderGamePasses(): ()
-	const featuredRoot = getFeaturedRoot()
-	if featuredRoot == nil then
-		return
-	end
-
-	const list = getTargetList(featuredRoot, GAME_PASS_LIST_NAME)
-	if list ~= nil then
-		GamePassList.render(list)
-	end
-end
-
 const function renderCategoryList(
 	sectionRoot: GuiObject,
 	listNames: { [Category]: string },
@@ -435,10 +412,6 @@ render = function()
 		return
 	end
 
-	if #featuredEntries == 0 then
-		refreshFeaturedEntries(nil)
-	end
-
 	ShopModal.close()
 
 	const featuredRoot = getFeaturedRoot()
@@ -453,7 +426,6 @@ render = function()
 			renderTargetList(featureList, featuredEntries)
 		end
 		renderCategoryList(featuredRoot, FEATURED_ITEMS_LIST_NAMES, "Items", true)
-		renderGamePasses()
 	end
 
 	const allRoot = shopMenu:FindFirstChild(ALL_LIST_NAME, true)
@@ -472,15 +444,6 @@ render = function()
 	if Featured.enabled() then
 		updateFeaturedCountdown()
 	end
-end
-
-const function applyState(state: ShopState): ()
-	tickets = state.tickets
-	ownedShopItems = table.clone(state.ownedShopItems)
-	catalog = state.items
-	refreshFeaturedEntries(state.featured)
-
-	render()
 end
 
 function ShopController.applyPlayerData(balance: number, owned: { string }): ()
@@ -502,9 +465,14 @@ function ShopController.setup(menu: GuiObject?): ()
 	started = true
 
 	shopMenu = menu
-	catalog = ShopCatalog.getLocal()
+	const items, hasTools = ShopCatalog.getLocal()
+	catalog = items
 	activeSection = DEFAULT_SECTION
-	GamePassList.setup(trove, renderGamePasses)
+	if const featuredRoot = getFeaturedRoot() then
+		if const list = getTargetList(featuredRoot, GAME_PASS_LIST_NAME) then
+			GamePassList.setup(trove, list)
+		end
+	end
 	ShopModal.setup(menu, {
 		onOpened = function()
 			updateSectionVisibility(false)
@@ -515,21 +483,28 @@ function ShopController.setup(menu: GuiObject?): ()
 			updateSectionVisibility(true)
 		end,
 	})
-	refreshFeaturedEntries(nil)
+	refreshFeaturedEntries()
 	setupSectionButtons()
 	ShopModal.close()
 	render()
 	startFeaturedCountdown()
 
-	trove:Add(task.spawn(function()
-		const ok, state = pcall(function()
-			return BlinkClient.GetTicketShopState.Invoke()
-		end)
-
-		if ok and started then
-			applyState(state)
-		end
-	end))
+	if hasTools then
+		trove:Add(task.spawn(function()
+			const ok, icons = pcall(function()
+				return BlinkClient.GetShopToolIcons.Invoke()
+			end)
+			if not ok or not started or catalog ~= items or next(icons) == nil then
+				return
+			end
+			for id, icon in icons do
+				if const item = items[id] then
+					item.icon = icon
+				end
+			end
+			render()
+		end))
+	end
 end
 
 function ShopController.destroy(): ()

@@ -53,31 +53,28 @@ const function fixture(maxLength: number, lifetime: number, walk: Walk?)
 	trail.Transparency = NumberSequence.new(0, 1)
 	trail.WidthScale = NumberSequence.new(1, 0)
 	trail.Parent = root
-	const preview = Support.load("src/Client/Cosmetics/TrailPreview.luau", {
-		["@Packages/trove"] = { new = Support.trove },
-	}, {
-		Workspace = world,
-		RunService = {
-			Heartbeat = step,
-			BindToRenderStep = function(
-				_self: unknown,
-				name: string,
-				priority: number,
-				callback: () -> ()
+	const Trove = Support.loadTrove({
+		BindToRenderStep = function(
+			_self: unknown,
+			name: string,
+			priority: number,
+			callback: (number) -> ()
+		)
+			assert(
+				priority > Enum.RenderPriority.Camera.Value,
+				"ribbon must use this frame's camera"
 			)
-				assert(
-					priority > Enum.RenderPriority.Camera.Value,
-					"ribbon must use this frame's camera"
-				)
-				bindings[name] = step:Connect(callback)
-			end,
-			UnbindFromRenderStep = function(_self: unknown, name: string)
-				assert(bindings[name], name).Disconnect()
-				bindings[name] = nil
-			end,
-		},
+			bindings[name] = step:Connect(callback)
+		end,
+		UnbindFromRenderStep = function(_self: unknown, name: string)
+			assert(bindings[name], name).Disconnect()
+			bindings[name] = nil
+		end,
 	})
-	const trove = Support.trove()
+	const preview = Support.load("src/Client/Cosmetics/TrailPreview.luau", {
+		["@Packages/trove"] = Trove,
+	}, { Workspace = world })
+	const trove = Trove.new()
 	preview.start(model, trove, walk)
 	const function beams()
 		const result: { Beam } = {}
